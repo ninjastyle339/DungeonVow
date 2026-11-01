@@ -1,29 +1,46 @@
-# Project Name
+# Multiplayer Lobby
 
 ## Project Description
 
-> Provide a detailed description of your app
+> Develop a browser-based multiplayer 3D virtual environment using three js where users can explore a shared world, interact with other players and communicate through chat.
+> A major focus of the project will be performance engineering: measuring server resource consumption, network throughput and latency, identifying bottlenecks, and optimizing the application to support an increasing number of concurrent users
 
 ## Key Features
 
-> Provide a description of the key features that will be completed by the Beta version
+> Create an interactive 3d lobby using three js
+> Allow 20+ concurrent users to connect and see each other move in real time
+> Implement global messaging so players can communicate with each other
+> Allow a guest version and user has to sign up for their own unique username
 
 ## Additional Features
 
-> Provide a description of the additional features that will be complete by the Final version
+> Support 100+ concurrent users
+> Implement performance optimization techniques such as spatial partitioning so users only receive updates on nearby players
+> Network optimization
+> Advanced chat: Include proximity based chatting so users can communicate within a certain distance along with a separate global chat. (Chat appears above users head)
+> Load testing: Develop a simulated client system to generate hundreds of concurrent connections and evaluate server performance under different workloads
+> 
 
 ## Tech Stack
 
-> Provide a description of the technology stack that you will use to build and deploy it
+> TypeScript / React for frontend application and user interface
+> ThreeJs
+> NodeJs
+> ExpressJs
+> PostgreSQL
+> Redis (maybe)
+> Docker for deployment
+> DigitalOcean for hosting and infrastructure
+> Grafana for performance monitoring and visualization
 
 ## Challenges
 
 > Provide a description of the top 5 technical challenges. Understand that a challenge is something new that you have to learn or figure out. Anything we have already covered in class cannot be considered as a challenge. Making the application work and deploying it is not a challenge but a project requirement. 
 
-1.
-2.
-3.
-4.
+1. Multiplayer Sychronization: Designing a system that efficiently synchronizes player movement and world state across multiple connected clients.
+2. Performance Benchmarking and Load Testing: Developing a simulated client system capable of generating hundreds of concurrent connections and realistic player activity. Investigating how server throughput, CPU utilization, memory consumption and network bandwidth change as the number of connected users increases
+3. Optimization: Implementing different optimization techniques requires vast knowledge about certain data structures such as quadtrees, hashing, networking, and 3d rendering optimizations
+4. Syntax: Actually learning the syntax required for every tool not just the idea or design behind it but actually implementing it. Such as learning typescript, threejs, docker, grafana, etc...
 5.
 
 ## One more thing? 
