@@ -2,36 +2,36 @@
 
 ## Project Description
 
-> Develop a browser-based multiplayer 3D virtual environment using three js where users can explore a shared world, interact with other players and communicate through chat.
-> A major focus of the project will be performance engineering: measuring server resource consumption, network throughput and latency, identifying bottlenecks, and optimizing the application to support an increasing number of concurrent users
+ Develop a browser-based multiplayer 3D virtual environment using three js where users can explore a shared world, interact with other players and communicate through chat.
+ A major focus of the project will be performance engineering: measuring server resource consumption, network throughput and latency, identifying bottlenecks, and optimizing the application to support an increasing number of concurrent users
 
 ## Key Features
 
-> Create an interactive 3d lobby using three js
-> Allow 20+ concurrent users to connect and see each other move in real time
-> Implement global messaging so players can communicate with each other
-> Allow a guest version and user has to sign up for their own unique username
+1. Create an interactive 3d lobby using three js
+2. Allow 20+ concurrent users to connect and see each other move in real time
+3. Implement global messaging so players can communicate with each other
+4. Allow a guest version and user has to sign up for their own unique username
 
 ## Additional Features
 
-> Support 100+ concurrent users
-> Implement performance optimization techniques such as spatial partitioning so users only receive updates on nearby players
-> Network optimization
-> Advanced chat: Include proximity based chatting so users can communicate within a certain distance along with a separate global chat. (Chat appears above users head)
-> Load testing: Develop a simulated client system to generate hundreds of concurrent connections and evaluate server performance under different workloads
+1. Support 100+ concurrent users
+2. Implement performance optimization techniques such as spatial partitioning so users only receive updates on nearby players
+3. Network optimization
+4. Advanced chat: Include proximity based chatting so users can communicate within a certain distance along with a separate global chat. (Chat appears above users head)
+5. Load testing: Develop a simulated client system to generate hundreds of concurrent connections and evaluate server performance under different workloads
 > 
 
 ## Tech Stack
 
-> TypeScript / React for frontend application and user interface
-> ThreeJs
-> NodeJs
-> ExpressJs
-> PostgreSQL
-> Redis (maybe)
-> Docker for deployment
-> DigitalOcean for hosting and infrastructure
-> Grafana for performance monitoring and visualization
+1. TypeScript / React for frontend application and user interface
+2. ThreeJs
+3. NodeJs
+4. ExpressJs
+5. PostgreSQL
+6. Redis (maybe)
+7. Docker for deployment
+8. DigitalOcean for hosting and infrastructure
+9. Grafana for performance monitoring and visualization
 
 ## Challenges
 
