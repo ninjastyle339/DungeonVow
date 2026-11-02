@@ -41,7 +41,7 @@
 2. Performance Benchmarking and Load Testing: Developing a simulated client system capable of generating hundreds of concurrent connections and realistic player activity. Investigating how server throughput, CPU utilization, memory consumption and network bandwidth change as the number of connected users increases
 3. Optimization: Implementing different optimization techniques requires vast knowledge about certain data structures such as quadtrees, hashing, networking, and 3d rendering optimizations
 4. Syntax: Actually learning the syntax required for every tool not just the idea or design behind it but actually implementing it. Such as learning typescript, threejs, docker, grafana, etc...
-5.
+5. Using git and communicating efficiently between partners
 
 ## One more thing? 
 
