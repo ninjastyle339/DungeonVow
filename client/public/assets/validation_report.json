@@ -1,0 +1,36 @@
+{
+  "checks": {
+    "safe_spawns": 128,
+    "waypoint_nodes": 74,
+    "waypoint_edges": 79,
+    "waypoint_graph_connected": true,
+    "removed_obstructed_guide_links": [],
+    "geometry_checks": "finite vertices, valid indices, matching attributes",
+    "spawn_capsule_radius_metres": 0.55,
+    "note": "Geometric checks only. No multiplayer or device performance benchmark."
+  },
+  "render": {
+    "filename": "ashen_vow.render.glb",
+    "bytes": 12542736,
+    "nodes": 553,
+    "meshes": 297,
+    "triangles": 169972,
+    "materials": 14
+  },
+  "colliders": {
+    "filename": "ashen_vow.colliders.glb",
+    "bytes": 418124,
+    "nodes": 152,
+    "meshes": 151,
+    "triangles": 4260,
+    "materials": 1
+  },
+  "navigation": {
+    "filename": "ashen_vow.navigation.glb",
+    "bytes": 12492,
+    "nodes": 9,
+    "meshes": 8,
+    "triangles": 108,
+    "materials": 1
+  }
+}
