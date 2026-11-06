@@ -26,6 +26,13 @@ interface Options {
   statusRef: RefObject<HTMLDivElement | null>;
   assetsBaseURL?: string;
 }
+interface PlayerState {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+}
 
 export function useAshenVowViewer({
   containerRef,
@@ -37,8 +44,90 @@ export function useAshenVowViewer({
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [api, setApi] = useState<ViewerApi | null>(null);
+  interface RemotePlayer {
+    mesh: THREE.Mesh;
+    target: THREE.Vector3;
+    targetYaw: number;
+  }
+  let socket: WebSocket | null = null;
+  const remotePlayers = new Map<string, RemotePlayer>();
+  const remoteGeometry = new THREE.CapsuleGeometry(0.35, 1.1, 3, 6);
+  const remoteMaterial = new THREE.MeshStandardMaterial({
+    color: 0x4b91d1,
+    roughness: 0.8,
+  });
+  let networkAccumulator = 0;
+  const NETWORK_INTERVAL = 1 / 20;
 
   useEffect(() => {
+    function addRemotePlayer(state: PlayerState) {
+      let player = remotePlayers.get(state.id);
+      if (!player) {
+        const mesh = new THREE.Mesh(remoteGeometry, remoteMaterial);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        player = {
+          mesh,
+          target: new THREE.Vector3(),
+          targetYaw: state.ry,
+        };
+        remotePlayers.set(state.id, player);
+      }
+      player.target.set(state.x, state.y + 0.9, state.z);
+      player.targetYaw = state.ry;
+    }
+    function removeRemotePlayer(id: string) {
+      const player = remotePlayers.get(id);
+      if (!player) return;
+      scene.remove(player.mesh);
+      remotePlayers.delete(id);
+    }
+    function connectMultiplayer() {
+      if (socket && socket.readyState !== WebSocket.CLOSED) return;
+      socket = new WebSocket("ws://localhost:3000");
+
+      socket.onopen = () => {
+        console.log("connected to multiplayer server");
+        sendLocalState();
+      };
+      socket.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        switch (msg.type) {
+          case "welcome":
+            console.log("Assigned player ID:", msg.id);
+            for (const player of msg.players as PlayerState[])
+              addRemotePlayer(player);
+            break;
+          case "join":
+          case "update":
+            addRemotePlayer(msg.player);
+            break;
+          case "leave":
+            removeRemotePlayer(msg.id);
+            break;
+        }
+      };
+      socket.onclose = () => {
+        console.log("Disconnected from multiplayer server");
+      };
+      socket.onerror = (error) => {
+        console.error("Websocket error: ", error);
+      };
+    }
+    function sendLocalState() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      socket.send(
+        JSON.stringify({
+          type: "input",
+          x: capsule.start.x,
+          y: capsule.start.y,
+          z: capsule.start.z,
+          ry: yaw,
+        }),
+      );
+    }
+
     const container = containerRef.current;
     if (!container) return;
 
@@ -46,7 +135,7 @@ export function useAshenVowViewer({
     let animationLoop: THREE.WebGLRenderer | null = null;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x151b20);
-    scene.fog = new THREE.Fog(0x151b20, 90, 300);
+    scene.fog = new THREE.Fog(0x151b20, 300, 600);
 
     const camera = new THREE.PerspectiveCamera(
       55,
@@ -132,10 +221,11 @@ export function useAshenVowViewer({
     let pitch = 0;
     const keys = new Set<string>();
     const velocity = new THREE.Vector3();
+    const PLAYER_SCALE = 1;
     const capsule = new Capsule(
-      new THREE.Vector3(0, 0.35, 0),
-      new THREE.Vector3(0, 1.45, 0),
-      0.35,
+      new THREE.Vector3(0, 0.35 * PLAYER_SCALE, 0),
+      new THREE.Vector3(0, 1.45 * PLAYER_SCALE, 0),
+      0.35 * PLAYER_SCALE,
     );
     const feet = new THREE.Vector3();
     const move = new THREE.Vector3();
@@ -186,7 +276,11 @@ export function useAshenVowViewer({
     function startWalk() {
       walker = true;
       orbit.enabled = false;
-      placePlayer(30);
+      const spawnIndex = Math.floor(
+        Math.random() * (lobby?.spawns.length ?? 1),
+      );
+      placePlayer(spawnIndex);
+      connectMultiplayer();
       renderer.domElement.requestPointerLock?.();
     }
 
@@ -231,7 +325,7 @@ export function useAshenVowViewer({
       }
       if (capsule.start.y < -12) placePlayer(30);
       camera.position.copy(capsule.start);
-      camera.position.y += 1.27;
+      camera.position.y += 1.27 * PLAYER_SCALE;
       viewEuler.set(pitch, yaw, 0);
       camera.quaternion.setFromEuler(viewEuler);
       feet.copy(capsule.start);
@@ -319,9 +413,13 @@ export function useAshenVowViewer({
         }
         lobby = runtime;
 
-        lobby.root.traverse((obj) => {
-          console.log(obj.name, obj.type);
-        });
+        // lobby.root.traverse((obj) => {
+        //   console.log(obj.name, obj.type);
+        // });
+        lobby.root.scale.setScalar(10);
+        lobby.colliderRoot?.scale.setScalar(10);
+        lobby.root.updateWorldMatrix(true, true);
+        lobby.colliderRoot?.updateWorldMatrix(true, true);
         octree = new Octree().fromGraphNode(runtime.colliderRoot!);
         lights = createBrazierLightPool(scene, runtime, 6);
 
@@ -402,15 +500,32 @@ export function useAshenVowViewer({
         debug = group;
 
         overview();
-        //startWalk();
+        startWalk();
         // ── Frame loop ─────────────────────────────────────────
         previous = performance.now();
         renderer.setAnimationLoop(() => {
           const now = performance.now();
           const dt = Math.min((now - previous) / 1000, 0.05);
           previous = now;
-          if (walker) updateWalker(dt);
-          else orbit.update();
+          if (walker) {
+            updateWalker(dt);
+            networkAccumulator += dt;
+            if (networkAccumulator >= NETWORK_INTERVAL) {
+              networkAccumulator %= NETWORK_INTERVAL;
+              sendLocalState();
+            }
+          } else orbit.update();
+
+          const alpha = 1 - Math.exp(-12 * dt);
+          for (const player of remotePlayers.values()) {
+            player.mesh.position.lerp(player.target, alpha);
+            const angleDifference = Math.atan2(
+              Math.sin(player.targetYaw - player.mesh.rotation.y),
+              Math.cos(player.targetYaw - player.mesh.rotation.y),
+            );
+            player.mesh.rotation.y += angleDifference * alpha;
+          }
+
           lights?.update(dt, camera.position);
           renderer.render(scene, camera);
           if (++frame % 20 === 0) {
