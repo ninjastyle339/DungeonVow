@@ -135,7 +135,7 @@ export function useAshenVowViewer({
     let animationLoop: THREE.WebGLRenderer | null = null;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x151b20);
-    scene.fog = new THREE.Fog(0x151b20, 90, 300);
+    scene.fog = new THREE.Fog(0x151b20, 300, 600);
 
     const camera = new THREE.PerspectiveCamera(
       55,
@@ -221,10 +221,11 @@ export function useAshenVowViewer({
     let pitch = 0;
     const keys = new Set<string>();
     const velocity = new THREE.Vector3();
+    const PLAYER_SCALE = 1;
     const capsule = new Capsule(
-      new THREE.Vector3(0, 0.35, 0),
-      new THREE.Vector3(0, 1.45, 0),
-      0.35,
+      new THREE.Vector3(0, 0.35 * PLAYER_SCALE, 0),
+      new THREE.Vector3(0, 1.45 * PLAYER_SCALE, 0),
+      0.35 * PLAYER_SCALE,
     );
     const feet = new THREE.Vector3();
     const move = new THREE.Vector3();
@@ -324,7 +325,7 @@ export function useAshenVowViewer({
       }
       if (capsule.start.y < -12) placePlayer(30);
       camera.position.copy(capsule.start);
-      camera.position.y += 1.27;
+      camera.position.y += 1.27 * PLAYER_SCALE;
       viewEuler.set(pitch, yaw, 0);
       camera.quaternion.setFromEuler(viewEuler);
       feet.copy(capsule.start);
@@ -412,9 +413,13 @@ export function useAshenVowViewer({
         }
         lobby = runtime;
 
-        lobby.root.traverse((obj) => {
-          console.log(obj.name, obj.type);
-        });
+        // lobby.root.traverse((obj) => {
+        //   console.log(obj.name, obj.type);
+        // });
+        lobby.root.scale.setScalar(10);
+        lobby.colliderRoot?.scale.setScalar(10);
+        lobby.root.updateWorldMatrix(true, true);
+        lobby.colliderRoot?.updateWorldMatrix(true, true);
         octree = new Octree().fromGraphNode(runtime.colliderRoot!);
         lights = createBrazierLightPool(scene, runtime, 6);
 
