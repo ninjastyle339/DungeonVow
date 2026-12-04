@@ -1,6 +1,10 @@
 import { WebSocket } from "ws";
 import { performance } from "node:perf_hooks";
-
+import {
+  MessageType,
+  encodeInput,
+  decodeSnapshot,
+} from "../../client/src/network/binary-protocol";
 interface SimulatedClient {
   socket: WebSocket;
   id: string;
@@ -48,9 +52,19 @@ function connectClient(index: number): Promise<SimulatedClient> {
       pingSentAt: null,
     };
     let welcomed = false;
-    socket.on("message", (raw) => {
-      const payload = raw.toString();
+    socket.on("message", (raw, isBinary) => {
       metrics.receivedMessages++;
+
+      if (isBinary) {
+        const buffer = Buffer.isBuffer(raw)
+          ? raw
+          : Array.isArray(raw)
+            ? Buffer.concat(raw)
+            : Buffer.from(raw);
+        metrics.receivedBytes += buffer.length;
+        return;
+      }
+      const payload = raw.toString();
       metrics.receivedBytes += Buffer.byteLength(payload);
       if (!welcomed) {
         try {
@@ -112,16 +126,16 @@ async function main() {
       if (socket.readyState !== WebSocket.OPEN) continue;
       const angle = tick * 0.02 + client.index;
       const message = {
-        type: "input",
+        type: MessageType.Input,
         x: Math.sin(angle) * 10,
         y: 0,
         z: Math.cos(angle) * 10,
         ry: angle,
       };
-      const payload = JSON.stringify(message);
-      socket.send(payload);
+      const payload = encodeInput(message);
+      socket.send(payload, { binary: true });
       metrics.sentMessages++;
-      metrics.sentBytes += Buffer.byteLength(payload);
+      metrics.sentBytes += payload.byteLength;
     }
   }, 50);
   const pingTimer = setInterval(() => {

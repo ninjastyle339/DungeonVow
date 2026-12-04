@@ -3,13 +3,17 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Octree } from "three/addons/math/Octree.js";
 import { Capsule } from "three/addons/math/Capsule.js";
+import { ApiError, getPlayTicket } from "../lib/api";
 import {
   loadLobby,
   createBrazierLightPool,
   type LobbyRuntime,
   type BrazierLightPool,
 } from "../lib/lobby-runtime";
-
+import { encodeInput, decodeSnapshot } from "../network/binary-protocol";
+import { connectWebTransport } from "../network/webtransport";
+import { connectVoiceTransport } from "../audio/voice-transport";
+import { handleIncomingControlStreams } from "../control/control-stream";
 export interface ViewerApi {
   overview(): void;
   startWalk(): void;
@@ -17,6 +21,23 @@ export interface ViewerApi {
   setCrowdVisible(v: boolean): void;
   setRoutesVisible(v: boolean): void;
   setCollisionVisible(v: boolean): void;
+
+  getSpatialAudioState(): SpatialAudioState;
+}
+export interface AudioPosition {
+  x: number;
+  y: number;
+  z: number;
+}
+export interface SpatialAudioState {
+  listener: {
+    position: AudioPosition;
+    forward: AudioPosition;
+  };
+  players: {
+    id: string;
+    position: AudioPosition;
+  }[];
 }
 
 interface Options {
@@ -25,6 +46,7 @@ interface Options {
   noticeRef: RefObject<HTMLDivElement | null>;
   statusRef: RefObject<HTMLDivElement | null>;
   assetsBaseURL?: string;
+  onAuthRequired?: () => void | Promise<void>;
 }
 interface PlayerState {
   id: string;
@@ -33,6 +55,18 @@ interface PlayerState {
   z: number;
   ry: number;
 }
+type VoiceTransport = Awaited<ReturnType<typeof connectVoiceTransport>>;
+
+/** Keeps the game from swallowing keys meant for a text field. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "SELECT" ||
+    target.isContentEditable
+  );
+}
 
 export function useAshenVowViewer({
   containerRef,
@@ -40,16 +74,27 @@ export function useAshenVowViewer({
   noticeRef,
   statusRef,
   assetsBaseURL = "/assets/",
+  onAuthRequired,
 }: Options) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [api, setApi] = useState<ViewerApi | null>(null);
+  const onAuthRequiredRef = useRef(onAuthRequired);
+
+  useEffect(() => {
+    onAuthRequiredRef.current = onAuthRequired;
+  }, [onAuthRequired]);
+  const [voiceTransport, setVoiceTransport] = useState<VoiceTransport | null>(
+    null,
+  );
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [peerIds, setPeerIds] = useState<string[]>([]);
+
   interface RemotePlayer {
     mesh: THREE.Mesh;
     target: THREE.Vector3;
     targetYaw: number;
   }
-  let socket: WebSocket | null = null;
   const remotePlayers = new Map<string, RemotePlayer>();
   const remoteGeometry = new THREE.CapsuleGeometry(0.35, 1.1, 3, 6);
   const remoteMaterial = new THREE.MeshStandardMaterial({
@@ -58,6 +103,9 @@ export function useAshenVowViewer({
   });
   let networkAccumulator = 0;
   const NETWORK_INTERVAL = 1 / 20;
+  const CAMERA_DISTANCE = 5;
+  const CAMERA_HEIGHT = 2.5;
+  const CAMERA_LOOK_HEIGHT = 1.2;
 
   useEffect(() => {
     function addRemotePlayer(state: PlayerState) {
@@ -74,6 +122,9 @@ export function useAshenVowViewer({
         };
         remotePlayers.set(state.id, player);
       }
+      setPeerIds((current) =>
+        current.includes(state.id) ? current : [...current, state.id],
+      );
       player.target.set(state.x, state.y + 0.9, state.z);
       player.targetYaw = state.ry;
     }
@@ -82,50 +133,156 @@ export function useAshenVowViewer({
       if (!player) return;
       scene.remove(player.mesh);
       remotePlayers.delete(id);
+      setPeerIds((current) => current.filter((peerId) => peerId !== id));
     }
-    function connectMultiplayer() {
-      if (socket && socket.readyState !== WebSocket.CLOSED) return;
-      socket = new WebSocket("ws://localhost:3000");
+    let transport: WebTransport | null = null;
+    let datagramWriter: WritableStreamDefaultWriter<Uint8Array> | null = null;
+    let voice: VoiceTransport | null = null;
+    async function connectMultiplayer() {
+      if (transport) return;
 
-      socket.onopen = () => {
-        console.log("connected to multiplayer server");
-        sendLocalState();
-      };
-      socket.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
-        switch (msg.type) {
-          case "welcome":
-            console.log("Assigned player ID:", msg.id);
-            for (const player of msg.players as PlayerState[])
-              addRemotePlayer(player);
-            break;
-          case "join":
-          case "update":
-            addRemotePlayer(msg.player);
-            break;
-          case "leave":
-            removeRemotePlayer(msg.id);
-            break;
+      let ticket: string;
+      try {
+        ticket = await getPlayTicket();
+      } catch (err) {
+        if (
+          err instanceof ApiError &&
+          (err.status === 401 || err.status === 403)
+        ) {
+          // The session expired or was revoked; send the player back to auth.
+          await onAuthRequiredRef.current?.();
+          return;
         }
-      };
-      socket.onclose = () => {
+        console.error("Could not get a play ticket:", err);
+        return;
+      }
+
+      try {
+        transport = await connectWebTransport(ticket);
+        const id = await handleIncomingControlStreams(
+          transport,
+          setPlayerId,
+          removeRemotePlayer,
+        );
+        console.log("Connected to multiplayer server");
+        transport.closed
+          .then((info) => console.log("CLOSED OK", info.closeCode, info.reason))
+          .catch((err) => console.log("CLOSED ERR ", err));
+        const current = transport;
+        current.closed
+          .catch(() => {})
+          .finally(() => {
+            datagramWriter = null;
+          });
+        voice = await connectVoiceTransport(transport);
+        if (cancelled) {
+          await voice?.close();
+          transport.close();
+          return;
+        }
+        setVoiceTransport(voice);
+        console.log("Voice signaling stream established");
+
+        const writer = transport.datagrams.writable.getWriter();
+        const reader = transport.datagrams.readable.getReader();
+        datagramWriter = writer;
+        sendLocalState();
+        const decoder = new TextDecoder();
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+
+            const packet = value.slice();
+            const players = decodeSnapshot(packet.buffer as ArrayBuffer);
+            if (!players) continue;
+
+            for (const player of players) {
+              if (id === player.id) continue;
+              console.log("update players");
+              addRemotePlayer(player);
+            }
+          }
+        } catch (err) {
+          console.error("Datagram receive error:", err);
+        } finally {
+          reader.releaseLock();
+        }
         console.log("Disconnected from multiplayer server");
-      };
-      socket.onerror = (error) => {
-        console.error("Websocket error: ", error);
-      };
+      } catch (err) {
+        console.error("WebTransport connection failed:", err);
+        transport = null;
+      }
+      // if (socket && socket.readyState !== WebSocket.CLOSED) return;
+      // socket = new WebSocket("ws://localhost:3000");
+      // socket.binaryType = "arraybuffer";
+      // let id: string = "";
+      // socket.onopen = () => {
+      //   console.log("connected to multiplayer server");
+      //   sendLocalState();
+      // };
+      // socket.onmessage = (event) => {
+      //   if (event.data instanceof ArrayBuffer) {
+      //     const players = decodeSnapshot(event.data);
+      //     if (!players) return;
+      //     for (const player of players) {
+      //       if (id === player.id) continue;
+      //       addRemotePlayer(player);
+      //     }
+      //     return;
+      //   }
+
+      //   const msg = JSON.parse(event.data);
+      //   switch (msg.type) {
+      //     case "welcome":
+      //       id = msg.id;
+      //       console.log("Assigned player ID:", msg.id);
+      //       for (const player of msg.players as PlayerState[])
+      //         addRemotePlayer(player);
+      //       break;
+      //     case "join":
+      //     case "update":
+      //       addRemotePlayer(msg.player);
+      //       break;
+      //     case "leave":
+      //       removeRemotePlayer(msg.id);
+      //       break;
+      //   }
+      // };
+      // socket.onclose = () => {
+      //   console.log("Disconnected from multiplayer server");
+      // };
+      // socket.onerror = (error) => {
+      //   console.error("Websocket error: ", error);
+      // };
     }
     function sendLocalState() {
-      if (!socket || socket.readyState !== WebSocket.OPEN) return;
-      socket.send(
-        JSON.stringify({
-          type: "input",
-          x: capsule.start.x,
-          y: capsule.start.y,
-          z: capsule.start.z,
-          ry: yaw,
-        }),
-      );
+      //if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      // socket.send(
+      //   JSON.stringify({
+      //     type: "input",
+      //     x: capsule.start.x,
+      //     y: capsule.start.y,
+      //     z: capsule.start.z,
+      //     ry: yaw,
+      //   }),
+      // );
+      // socket.send(
+      //   encodeInput({
+      //     x: capsule.start.x,
+      //     y: capsule.start.y,
+      //     z: capsule.start.z,
+      //     ry: yaw,
+      //   }),
+      // );
+      if (!datagramWriter) return;
+      const payload = encodeInput({
+        x: capsule.start.x,
+        y: capsule.start.y,
+        z: capsule.start.z,
+        ry: yaw,
+      });
+      datagramWriter.write(new Uint8Array(payload)).catch(console.error);
     }
 
     const container = containerRef.current;
@@ -227,6 +384,16 @@ export function useAshenVowViewer({
       new THREE.Vector3(0, 1.45 * PLAYER_SCALE, 0),
       0.35 * PLAYER_SCALE,
     );
+    const localPlayerMesh = new THREE.Mesh(
+      remoteGeometry,
+      new THREE.MeshStandardMaterial({
+        color: 0x4b91d1,
+        roughness: 0.8,
+      }),
+    );
+    localPlayerMesh.castShadow = true;
+    localPlayerMesh.receiveShadow = true;
+    scene.add(localPlayerMesh);
     const feet = new THREE.Vector3();
     const move = new THREE.Vector3();
     const step = new THREE.Vector3();
@@ -307,7 +474,7 @@ export function useAshenVowViewer({
           if (keys.has("KeyA")) move.sub(right);
         }
         move.normalize();
-        const speed = keys.has("ShiftLeft") ? 8 : 5.4;
+        const speed = keys.has("ShiftLeft") ? 20 : 10;
         const response = 1 - Math.exp(-12 * h);
         velocity.x += (move.x * speed - velocity.x) * response;
         velocity.z += (move.z * speed - velocity.z) * response;
@@ -324,10 +491,26 @@ export function useAshenVowViewer({
         }
       }
       if (capsule.start.y < -12) placePlayer(30);
-      camera.position.copy(capsule.start);
-      camera.position.y += 1.27 * PLAYER_SCALE;
-      viewEuler.set(pitch, yaw, 0);
-      camera.quaternion.setFromEuler(viewEuler);
+      capsule.getCenter(localPlayerMesh.position);
+      localPlayerMesh.rotation.y = yaw;
+      localPlayerMesh.position.y += 0.1;
+      // camera.position.copy(capsule.start);
+      // camera.position.y += 1.27 * PLAYER_SCALE;
+      // viewEuler.set(pitch, yaw, 0);
+      // camera.quaternion.setFromEuler(viewEuler);
+      const playerPosition = capsule.start.clone();
+      playerPosition.y += 1.27 * PLAYER_SCALE;
+      const offset = new THREE.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch),
+      );
+      camera.position.copy(playerPosition);
+      camera.position.addScaledVector(offset, -CAMERA_DISTANCE);
+      camera.position.y += CAMERA_HEIGHT;
+      const lookTarget = playerPosition.clone();
+      lookTarget.y += CAMERA_LOOK_HEIGHT;
+      camera.lookAt(lookTarget);
       feet.copy(capsule.start);
       feet.y -= capsule.radius;
       nearest = lobby.getNearbyInteraction(feet);
@@ -354,6 +537,7 @@ export function useAshenVowViewer({
 
     // ── Input handlers ──────────────────────────────────────────
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
       keys.add(e.code);
       if (
         walker &&
@@ -560,6 +744,33 @@ export function useAshenVowViewer({
               mesh.renderOrder = 5;
             });
           },
+          getSpatialAudioState: () => {
+            const listenerPosition = {
+              x: capsule.start.x,
+              y: capsule.start.y + 1.27 * PLAYER_SCALE,
+              z: capsule.start.z,
+            };
+            const forward = {
+              x: -Math.sin(yaw) * Math.cos(pitch),
+              y: Math.sin(pitch),
+              z: -Math.cos(yaw) * Math.cos(pitch),
+            };
+            const players = Array.from(remotePlayers, ([id, player]) => ({
+              id,
+              position: {
+                x: player.mesh.position.x,
+                y: player.mesh.position.y + 0.6,
+                z: player.mesh.position.z,
+              },
+            }));
+            return {
+              listener: {
+                position: listenerPosition,
+                forward,
+              },
+              players,
+            };
+          },
         };
         setApi(newApi);
         // Fire overview button state once; component reads `api !== null`
@@ -604,9 +815,13 @@ export function useAshenVowViewer({
       renderer.dispose();
       renderer.domElement.remove();
       setApi(null);
+      voice?.close();
+      transport?.close();
+      setVoiceTransport(null);
+      setPlayerId(null);
+      setPeerIds([]);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assetsBaseURL]);
 
-  return { progress, error, api };
+  return { progress, error, api, voiceTransport, playerId, peerIds };
 }

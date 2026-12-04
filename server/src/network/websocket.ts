@@ -1,6 +1,12 @@
 import { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { monitorEventLoopDelay } from "node:perf_hooks";
+import {
+  decodeInput,
+  encodeUpdate,
+  MessageType,
+  encodeSnapshot,
+} from "../types/binary-protocol.js";
 interface ServerMetrics {
   incomingMessages: number;
   outgoingMessages: number;
@@ -25,6 +31,8 @@ interface Client {
   socket: WebSocket;
   state: PlayerState;
 }
+const TICK_RATE = 50;
+const TICK_INTERVAL = 1000 / TICK_RATE;
 const eventLoopDelay = monitorEventLoopDelay({
   resolution: 20,
 });
@@ -56,10 +64,34 @@ export function initializeWebSocket(server: Server) {
       sendMessage(client.socket, payload);
     }
   }
-
+  function broadcastBinary(payload: Buffer, excludeId?: string) {
+    for (const client of clients.values()) {
+      if (client.id === excludeId) continue;
+      if (client.socket.readyState !== WebSocket.OPEN) continue;
+      try {
+        client.socket.send(payload, { binary: true });
+        metrics.outgoingMessages++;
+        metrics.outgoingBytes += payload.length;
+      } catch (err) {
+        console.error("Failed to send binary msg: ", err);
+      }
+    }
+  }
+  let tickCount = 0;
+  function broadcastSnapshot() {
+    if (clients.size === 0) return;
+    const players = Array.from(clients.values(), (client) => client.state);
+    const payload = encodeSnapshot(players);
+    broadcastBinary(payload);
+    tickCount++;
+  }
+  setInterval(broadcastSnapshot, TICK_INTERVAL);
+  setInterval(() => {
+    console.log(`Tick rate: ${tickCount}`);
+    tickCount = 0;
+  }, 1000);
   wss.on("connection", (socket: WebSocket) => {
     const id = `p${nextId++}`;
-
     const client: Client = {
       id,
       socket,
@@ -88,8 +120,27 @@ export function initializeWebSocket(server: Server) {
       id,
     );
 
-    socket.on("message", (raw) => {
+    socket.on("message", (raw, isBinary) => {
       metrics.incomingMessages++;
+      if (isBinary) {
+        const buffer = Buffer.isBuffer(raw)
+          ? raw
+          : Array.isArray(raw)
+            ? Buffer.concat(raw)
+            : Buffer.from(raw);
+        metrics.incomingBytes += buffer.length;
+        const input = decodeInput(buffer);
+        if (!input) return;
+
+        client.state.x = input.x;
+        client.state.y = input.y;
+        client.state.z = input.z;
+        client.state.ry = input.ry;
+        // const payload = encodeUpdate(client.state.id, client.state);
+        // broadcastBinary(payload, client.state.id);
+        return;
+      }
+
       metrics.incomingBytes += Buffer.byteLength(raw.toString());
       let msg: any;
       try {

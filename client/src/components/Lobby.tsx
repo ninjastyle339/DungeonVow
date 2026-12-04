@@ -1,7 +1,22 @@
 import { useRef, useState } from "react";
 import { useAshenVowViewer } from "../hooks/useAshenVowViewer";
+import type { SessionUser } from "../lib/api";
+import { VoiceChat } from "./VoiceChat";
+interface LobbyProps {
+  user: SessionUser;
+  onSignOut: () => void | Promise<void>;
+  signingOut: boolean;
+  pendingFriendRequests: number;
+  onOpenFriends: () => void;
+}
 
-export default function Lobby() {
+export default function Lobby({
+  user,
+  onSignOut,
+  signingOut,
+  pendingFriendRequests,
+  onOpenFriends,
+}: LobbyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -11,13 +26,15 @@ export default function Lobby() {
   const [routes, setRoutes] = useState(false);
   const [collision, setCollision] = useState(false);
 
-  const { progress, error, api } = useAshenVowViewer({
-    containerRef,
-    tipRef,
-    noticeRef,
-    statusRef,
-    assetsBaseURL: "/assets/",
-  });
+  const { progress, error, api, voiceTransport, playerId, peerIds } =
+    useAshenVowViewer({
+      containerRef,
+      tipRef,
+      noticeRef,
+      statusRef,
+      assetsBaseURL: "/assets/",
+      onAuthRequired: onSignOut,
+    });
 
   const ready = api !== null;
 
@@ -25,17 +42,53 @@ export default function Lobby() {
     <div className="relative w-full h-screen overflow-hidden bg-[#151b20]">
       <div ref={containerRef} className="absolute inset-0" />
 
+      {/* Account chip */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-3 rounded-full border border-white/10 bg-black/45 px-3 py-1.5 backdrop-blur">
+        <button
+          type="button"
+          onClick={onOpenFriends}
+          aria-label={
+            pendingFriendRequests > 0
+              ? `Friends, ${pendingFriendRequests} pending requests`
+              : "Friends"
+          }
+          className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-white/85 transition hover:text-white focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none"
+        >
+          Friends
+          {pendingFriendRequests > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e9b866] px-1 text-[10px] leading-none font-bold text-[#191207]">
+              {pendingFriendRequests > 9 ? "9+" : pendingFriendRequests}
+            </span>
+          )}
+        </button>
+        <span className="h-4 w-px bg-white/10" aria-hidden="true" />
+        <span className="max-w-[140px] truncate text-xs font-medium text-white/85">
+          {user.username}
+        </span>
+        <button
+          type="button"
+          onClick={() => void onSignOut()}
+          disabled={signingOut}
+          className="text-xs font-medium text-[#ffc574] transition hover:text-[#ffd899] focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none disabled:opacity-60"
+        >
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
+
       {/* Toolbar */}
       <div className="absolute top-3 left-3 flex gap-2 z-10">
         <button disabled={!ready} onClick={() => api?.overview()}>
           Overview
         </button>
+
         <button disabled={!ready} onClick={() => api?.startWalk()}>
           Walk
         </button>
+
         <button disabled={!ready} onClick={() => api?.topDown()}>
           Top
         </button>
+
         <label>
           <input
             type="checkbox"
@@ -48,6 +101,7 @@ export default function Lobby() {
           />
           Crowd
         </label>
+
         <label>
           <input
             type="checkbox"
@@ -60,6 +114,7 @@ export default function Lobby() {
           />
           Routes
         </label>
+
         <label>
           <input
             type="checkbox"
@@ -73,6 +128,19 @@ export default function Lobby() {
           Collision
         </label>
       </div>
+
+      {/* Voice chat */}
+      {voiceTransport && api && (
+        <div className="absolute top-16 left-3 z-10">
+          <VoiceChat
+            sendSignal={voiceTransport.sendSignal}
+            subscribeToSignals={voiceTransport.subscribeToSignals}
+            localPlayerId={playerId}
+            roomId="main-lobby"
+            getSpatialAudioState={api.getSpatialAudioState}
+          />
+        </div>
+      )}
 
       {/* Crosshair (pointer-lock) */}
       <div
@@ -99,6 +167,7 @@ export default function Lobby() {
           Opening the sanctuary… {progress}%
         </div>
       )}
+
       {error && (
         <div className="absolute inset-0 grid place-items-center text-red-300 p-8 text-center z-30">
           Unable to load the viewer. {error}

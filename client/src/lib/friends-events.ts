@@ -1,0 +1,56 @@
+import { useEffect, useRef } from "react";
+
+export type FriendsChangeReason = "request" | "accepted" | "removed";
+
+const FALLBACK_REASON: FriendsChangeReason = "request";
+
+function readReason(data: string): FriendsChangeReason {
+  try {
+    const parsed = JSON.parse(data) as { reason?: unknown };
+    if (
+      parsed.reason === "accepted" ||
+      parsed.reason === "removed" ||
+      parsed.reason === "request"
+    ) {
+      return parsed.reason;
+    }
+  } catch {
+    // Treat a malformed payload as a generic change.
+  }
+  return FALLBACK_REASON;
+}
+
+/**
+ * Subscribes to /api/friends/events while `enabled`. Each event is only a
+ * hint, so the caller refetches the canonical friends list.
+ *
+ * EventSource reconnects on its own. The server ends each stream after a few
+ * minutes, which forces the session to be re-checked; after sign-out that
+ * reconnect gets a 204 and the browser stops retrying.
+ */
+export function useFriendEvents(
+  enabled: boolean,
+  onChange: (reason: FriendsChangeReason) => void,
+): void {
+  const handlerRef = useRef(onChange);
+
+  useEffect(() => {
+    handlerRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    const source = new EventSource("/api/friends/events");
+    const handleChange = (event: MessageEvent<string>) => {
+      handlerRef.current(readReason(event.data));
+    };
+
+    source.addEventListener("friends-changed", handleChange);
+
+    return () => {
+      source.removeEventListener("friends-changed", handleChange);
+      source.close();
+    };
+  }, [enabled]);
+}

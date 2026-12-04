@@ -1,0 +1,96 @@
+services:
+  nginx-proxy:
+    image: jwilder/nginx-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - certs:/etc/nginx/certs
+      - html:/usr/share/nginx/html
+      - acme:/etc/acme.sh
+      - ./proxy/vhost.d:/etc/nginx/vhost.d
+    networks:
+      - proxy
+
+  acme:
+    image: nginxproxy/acme-companion
+    restart: unless-stopped
+    depends_on:
+      - nginx-proxy
+    volumes_from:
+      - nginx-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - certs:/etc/nginx/certs
+      - acme:/etc/acme.sh
+    environment:
+      DEFAULT_EMAIL: ${EMAIL}
+    networks:
+      - proxy
+
+  # Serves both the SPA and the HTTP API, behind nginx-proxy, and owns the
+  # WebTransport socket directly because nginx cannot proxy HTTP/3 datagrams.
+  app:
+    build:
+      context: .
+      args:
+        VITE_WEBTRANSPORT_URL: https://${DOMAIN}:4443/wt
+        VITE_WEBTRANSPORT_CERT_HASH: ""
+    image: ashen-vow
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      CLIENT_ORIGIN: https://${DOMAIN}
+      DATABASE_URL: postgresql://ashen:${POSTGRES_PASSWORD}@db:5432/webtp
+      SESSION_SECRET: ${SESSION_SECRET}
+      # The Let's Encrypt certificate that acme-companion writes to the shared
+      # volume, so the game port is validated by a normal CA instead of a pin.
+      WT_CERT_PATH: /etc/nginx/certs/${DOMAIN}/fullchain.pem
+      WT_KEY_PATH: /etc/nginx/certs/${DOMAIN}/key.pem
+      VIRTUAL_HOST: ${DOMAIN}
+      VIRTUAL_PORT: 3000
+      LETSENCRYPT_HOST: ${DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/auth/google/callback
+    ports:
+      - "4443:4443/udp"
+    expose:
+      - "3000"
+    volumes:
+      - certs:/etc/nginx/certs:ro
+    networks:
+      - proxy
+      - internal
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ashen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: webtp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ashen -d webtp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - internal
+
+volumes:
+  certs:
+  html:
+  acme:
+  pgdata:
+
+networks:
+  proxy:
+  internal:

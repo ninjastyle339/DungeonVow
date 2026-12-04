@@ -1,0 +1,11 @@
+.certs/
+
+node_modules
+
+# Build output
+server/dist
+client/dist
+
+# Local environment (contains secrets)
+.env
+server/.env
