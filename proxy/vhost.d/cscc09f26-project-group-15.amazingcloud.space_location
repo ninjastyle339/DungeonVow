@@ -1,0 +1,5 @@
+# Injected into the generated location / block by nginx-proxy.
+# Without this, nginx buffers GET /api/friends/events and the friends overlay
+# never receives updates until the 5 minute stream ends.
+proxy_buffering off;
+proxy_read_timeout 3600s;

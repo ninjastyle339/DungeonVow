@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Tailwind's preflight already resets margins, padding and box-sizing.
+   A bare `* { margin: 0; padding: 0 }` here would be unlayered and would
+   override every spacing utility, so keep only the app-shell sizing. */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+html {
+  color-scheme: dark;
+}
+
+@keyframes view-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.view-fade {
+  animation: view-fade-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-fade {
+    animation: none;
+  }
+}

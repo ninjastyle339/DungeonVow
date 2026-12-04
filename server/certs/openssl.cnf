@@ -1,0 +1,18 @@
+[req]
+default_bits = 256
+prompt = no
+distinguished_name = dn
+x509_extensions = v3_req
+
+[dn]
+CN = 127.0.0.1
+
+[v3_req]
+subjectAltName = @alt_names
+basicConstraints = CA:TRUE
+keyUsage = critical, digitalSignature, keyCertSign
+extendedKeyUsage = serverAuth
+
+[alt_names]
+IP.1 = 127.0.0.1
+DNS.1 = localhost
