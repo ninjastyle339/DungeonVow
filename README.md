@@ -28,12 +28,12 @@ After this we migrated over to using web transport since it's more modern, secur
 essentially rewrote the entire server client interaction code. With around 15 players the entire voice chat system broke and voices were being delayed by more than 10 seconds. So we then implemented an SFU server using the media soup 
 library. We've also introduced minor front end performance improvements since our application doesn't focus on ui heavily so we switched over to a more light weight ui library Preact which improved load times by around 1s. 
 
-A bug we've encountered was that whenever a client disconnects, all users that were already in the server also got disconnected but anyone that joined after was completely fine. When checking the server it seemed to be up and running
+Throughout development we've encountered several problems. One of them was a bug where whenever a client disconnects, all users that were already in the server also got disconnected but anyone that joined after was completely fine. When checking the server it seemed to be up and running
 so what was happening? Turns out the server would crash but then reboot itself because of tsx watch. So it was an unhandled promise rejection which was very hard to find because I assumed for the longest time that the server wasn't
 crashing. 
 Another but more interesting bug was that every now and then a clone would appear on top of the player when the user joins in. This clone would then follow him. So it seems like the server was somehow sending his own position 
-back to him. This bug was tricky because it would only happen so rarely but after getting lucky and realizing that the client wouldn't receive his own id from the server sometimes. Turns out it was because we were transmitting
-the clients id through a datagram which would would drop sometimes. So we made an extra incoming stream instead on join but obviously the player positions were still being transmitted by datagrams. 
+back to him. This bug was tricky because it would only happen so rarely but after getting lucky I realized that the client wouldn't receive his own id from the server sometimes. Turns out it was because we were transmitting
+the clients id through a datagram which would would drop sometimes. The client never knew it's id so it wouldn't skip over it's position when the server sends back the position of all players back. So we made an extra incoming stream instead on join but obviously the player positions were still being transmitted by datagrams. This goes to show that datagrams really are unreliable. 
 
 ### Architecture
 
@@ -58,22 +58,28 @@ Runs on a single DigitalOcean VM with Docker Compose (`Dockerfile`,
 - `VITE_WEBTRANSPORT_URL` is baked into the client at build time, so changing
   the domain requires a rebuild.
 
-Redeploy by copying the repo to `/srv/cscc09f26-project-group-15` and running
-`docker compose up -d --build`.
-
 
 ## Challenges
 
 >What is the top 3 most challenging things that you have learned/developed for you app? Please restrict your answer to only three items. 
 
-1. WebRtc Integration + SFU server. Learning the fundamentals of webrtc is a relatively different field but the api does abstract a lot of it
+1. WebRtc Integration + SFU server. Learning the fundamentals of webrtc is a relatively different field but the api does abstract a lot of it. However, there's a lot of moving pieces which must be managed carefully and cleanly. 
 2. Asynchronous programming is painful sometimes especially with the unique bugs that occur. Accounting for race conditions, control flow, etc.. when then project becomes really large.
-3. Software Design. Making sure the software is scalable and easier to integrate when adding new features. 
+3. Software Design. Making sure the software is scalable and easier to integrate when adding new features which is a big thing we learned along the way because as the project grows it becomes a lot harder to debug and add new features.
 
 ## Contributions
 
 > Describe the contribution of each team member to the project. Please provide the full name of each team member (but no student number).
-
+Shakhriyor Abdullaev
+  - Built the overall architecture of multiplayer (websockets -> webtransport, webrtc and voicechat)
+  - Load tester
+Rayyan Naseer
+  - Did all the user interface
+  - Authentication (Signup, login, tickets)
+  - Friends list
+  - Database
+  - Integrated the SFU server
+  - Built the system for multiple lobbies
 ## One more thing? 
 
 
