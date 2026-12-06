@@ -37,26 +37,50 @@ the clients id through a datagram which would would drop sometimes. The client n
 
 ### Architecture
 
-- Client: React 19, TypeScript, Vite, Tailwind CSS 4, three.js.
+- Client: Preact, TypeScript, Vite, Tailwind CSS 4, three.js.
 - Server: Node.js, TypeScript, Express, WebTransport over HTTP/3, and mediasoup SFU for WebRTC voice media routing
 - PostgreSQL tables: `users`, `session`, `play_tickets`, `friendships`
   (`server/db/migrations/`).
 
+### Running locally
+
+You need Node.js 24+ and PostgreSQL 16.
+
+1. `npm install` in both `server/` and `client/`.
+2. Create a database called `webtp`.
+3. Copy `server/.env.example` to `server/.env` and fill in `DATABASE_URL` and `SESSION_SECRET`. Google sign-in also needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. `cd server && npm run db:migrate && npm run dev`
+5. `cd client && npm run dev`, then open http://localhost:5173.
+
+The game server uses the self-signed certificate in `server/certs/` locally, and its hash is pinned in `client/src/network/webtransport.ts`. It only lasts 14 days, so when it expires make a new one and update the hash.
+
 ## Deployment
 
-Runs on a single DigitalOcean VM with Docker Compose (`Dockerfile`,
-`docker-compose.yml`):
+The app runs on a DigitalOcean VM with Docker Compose. There are five containers:
 
-- `nginx-proxy` and `acme-companion` terminate TLS for the domain.
-- `app` serves the built client and the HTTP API on port 3000, and owns
-  WebTransport directly on UDP 4443 because nginx cannot proxy HTTP/3
-  datagrams.
-- `db` is a Postgres 16 container; migrations run automatically on start.
-- The game port reuses the Let's Encrypt certificate that acme writes to the
-  shared `certs` volume, so browsers validate it normally instead of pinning a
-  self-signed hash.
-- `VITE_WEBTRANSPORT_URL` is baked into the client at build time, so changing
-  the domain requires a rebuild.
+- `nginx-proxy` and `acme` handle HTTPS with a Let's Encrypt certificate.
+- `frontend` serves the built client with nginx and forwards `/api` to the backend.
+- `backend` runs the API, the game server (UDP 4443) and voice chat (UDP 40000). Those UDP ports are opened directly since nginx can't proxy them.
+- `db` is Postgres. Migrations run when the backend starts.
+
+The VM has a `.env` next to `docker-compose.yml` with the settings listed in `.env.example`.
+
+To deploy, copy the code over and rebuild:
+
+```sh
+rsync -avz --delete \
+  --exclude .git --exclude node_modules --exclude dist --exclude .env \
+  --exclude .DS_Store --exclude server/certs --exclude '*.pem' \
+  --include README.md --exclude '*.md' \
+  -e "ssh -i ~/.ssh/id_ed25519" \
+  ./ root@cscc09f26-project-group-15.amazingcloud.space:/srv/cscc09f26-project-group-15/
+
+ssh -i ~/.ssh/id_ed25519 root@cscc09f26-project-group-15.amazingcloud.space
+cd /srv/cscc09f26-project-group-15
+docker compose up -d --build --remove-orphans
+```
+
+`docker compose ps` and `docker compose logs -f backend` are useful for checking on it.
 
 
 ## Challenges
