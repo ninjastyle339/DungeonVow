@@ -66,7 +66,7 @@ explanatory message and email/password sign-in still works.
 ### Architecture
 
 - Client: React 19, TypeScript, Vite, Tailwind CSS 4, three.js.
-- Server: Node Js, Express, Web Transport, SFU server
+- Server: Node.js, TypeScript, Express, WebTransport over HTTP/3, and mediasoup SFU for WebRTC voice media routing
 - PostgreSQL tables: `users`, `session`, `play_tickets`, `friendships`
   (`server/db/migrations/`).
 - HTTP API on port 3000, WebTransport on UDP 4443.
