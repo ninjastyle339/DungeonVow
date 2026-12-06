@@ -8,7 +8,7 @@
 
 ## Project Description
 
-A multiplayer lobby where you're able to interact with other players through voice chat. A big part of this project was load testing.
+A multiplayer lobby where you're able to interact with other players through voice chat. 
 
 ## Development
 Our first main task/challenge was making sure client server interaction was efficient. After finishing local player development we added multiplayer through websockets which we then load tested. Essentially every 20ms 
@@ -26,41 +26,14 @@ to remain constant instead of quadratic.
 
 After this we migrated over to using web transport since it's more modern, secure, and performant. We also started incorporating webrtc into the project which was a big task in of itself since these two migrations 
 essentially rewrote the entire server client interaction code. With around 15 players the entire voice chat system broke and voices were being delayed by more than 10 seconds. So we then implemented an SFU server using the media soup 
-library.
-### Prerequisites
+library. We've also introduced minor front end performance improvements since our application doesn't focus on ui heavily so we switched over to a more light weight ui library Preact which improved load times by around 1s. 
 
-- Node.js 24+
-- PostgreSQL 16 
-
-### Setup
-
-1. Install dependencies: `cd server && npm install` and `cd client && npm install`.
-2. Create the development database: `createdb webtp`.
-3. Copy `server/.env.example` to `server/.env`, then set `SESSION_SECRET`
-   (`openssl rand -hex 32`) and, if you want Google sign-in, the Google
-   credentials described below.
-4. Apply the schema: `cd server && npm run db:migrate`.
-5. Start the API/game server: `cd server && npm run dev`.
-6. Start the client: `cd client && npm run dev`, then open
-   <http://localhost:5173>.
-
-Local multiplayer uses the self-signed certificate in `server/certs/`, pinned by
-hash in `client/src/network/webtransport.ts`. It expires Nov 25, 2026;
-regenerate it (ECDSA P-256, at most 14 days) and update that hash when it does.
-
-Vite proxies `/api` to `http://localhost:3000`, so the browser sees a single
-origin and session cookies behave the same way as in production.
-
-### Google sign-in
-
-Create a **Web application** OAuth 2.0 Client ID in the Google Cloud Console:
-
-- Authorised JavaScript origin: `http://localhost:5173`
-- Authorised redirect URI: `http://localhost:5173/api/auth/google/callback`
-
-Put the client ID and secret in `server/.env` (`GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`). Without them the Google button redirects back with an
-explanatory message and email/password sign-in still works.
+A bug we've encountered was that whenever a client disconnects, all users that were already in the server also got disconnected but anyone that joined after was completely fine. When checking the server it seemed to be up and running
+so what was happening? Turns out the server would crash but then reboot itself because of tsx watch. So it was an unhandled promise rejection which was very hard to find because I assumed for the longest time that the server wasn't
+crashing. 
+Another but more interesting bug was that every now and then a clone would appear on top of the player when the user joins in. This clone would then follow him. So it seems like the server was somehow sending his own position 
+back to him. This bug was tricky because it would only happen so rarely but after getting lucky and realizing that the client wouldn't receive his own id from the server sometimes. Turns out it was because we were transmitting
+the clients id through a datagram which would would drop sometimes. So we made an extra incoming stream instead on join but obviously the player positions were still being transmitted by datagrams. 
 
 ### Architecture
 
@@ -68,10 +41,6 @@ explanatory message and email/password sign-in still works.
 - Server: Node.js, TypeScript, Express, WebTransport over HTTP/3, and mediasoup SFU for WebRTC voice media routing
 - PostgreSQL tables: `users`, `session`, `play_tickets`, `friendships`
   (`server/db/migrations/`).
-- HTTP API on port 3000, WebTransport on UDP 4443.
-- The game port requires a 60-second, single-use ticket minted by
-  `POST /api/play/ticket`, so an account is required to play even outside the
-  UI.
 
 ## Deployment
 
@@ -97,9 +66,9 @@ Redeploy by copying the repo to `/srv/cscc09f26-project-group-15` and running
 
 >What is the top 3 most challenging things that you have learned/developed for you app? Please restrict your answer to only three items. 
 
-1.
-2.
-3.
+1. WebRtc Integration + SFU server. Learning the fundamentals of webrtc is a relatively different field but the api does abstract a lot of it
+2. Asynchronous programming is painful sometimes especially with the unique bugs that occur. Accounting for race conditions, control flow, etc.. when then project becomes really large.
+3. Software Design. Making sure the software is scalable and easier to integrate when adding new features. 
 
 ## Contributions
 
