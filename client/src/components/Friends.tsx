@@ -12,6 +12,9 @@ interface FriendsProps {
   friends: FriendsPayload | null;
   onRefresh: () => Promise<void>;
   onClose: () => void;
+  /** The lobby the player is in, or null in the picker. */
+  currentLobbyId: string | null;
+  onJoinLobby: (lobby: { id: string; name: string }) => void;
 }
 
 const PRIMARY_BUTTON =
@@ -28,14 +31,14 @@ function SectionLabel({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Full-screen friends page. It renders above the running game, so opening and
- * closing it never tears down the 3D scene or the WebTransport session.
- */
+
+//  Full-screen friends page, renders above the running game.
 export default function Friends({
   friends,
   onRefresh,
   onClose,
+  currentLobbyId,
+  onJoinLobby,
 }: FriendsProps) {
   const [username, setUsername] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export default function Friends({
       await onRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        // App turns a 401 from the refresh into a sign-out.
+        // turns a 401 from the refresh into a sign-out.
         await onRefresh();
         return;
       }
@@ -288,21 +291,50 @@ export default function Friends({
                         key={friend.id}
                         className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2"
                       >
-                        <span className="min-w-0 truncate text-sm text-slate-100">
-                          {friend.username}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 shrink-0 rounded-full ${
+                              friend.online ? "bg-emerald-500" : "bg-slate-500"
+                            }`}
+                          />
+                          <span className="sr-only">
+                            {friend.online ? "Online" : "Offline"}
+                          </span>
+                          <span className="truncate text-sm text-slate-100">
+                            {friend.username}
+                          </span>
+                          {friend.lobby && (
+                            <span className="shrink-0 text-xs text-slate-500">
+                              in {friend.lobby.name}
+                            </span>
+                          )}
                         </span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runAction(`remove:${friend.id}`, () =>
-                              removeFriend(friend.id),
-                            )
-                          }
-                          className={SECONDARY_BUTTON}
-                        >
-                          Remove
-                        </button>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {friend.lobby &&
+                            friend.lobby.id !== currentLobbyId && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => onJoinLobby(friend.lobby!)}
+                                className={PRIMARY_BUTTON}
+                              >
+                                Join
+                              </button>
+                            )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void runAction(`remove:${friend.id}`, () =>
+                                removeFriend(friend.id),
+                              )
+                            }
+                            className={SECONDARY_BUTTON}
+                          >
+                            Remove
+                          </button>
+                        </span>
                       </li>
                     ))}
                   </ul>

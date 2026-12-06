@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import Lobby from "./components/Lobby";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import Landing from "./components/Landing";
 import AuthScreen from "./components/auth/AuthScreen";
 import UsernamePrompt from "./components/auth/UsernamePrompt";
 import Friends from "./components/Friends";
+import LobbyPicker from "./components/LobbyPicker";
 import {
   ApiError,
   getFriends,
@@ -13,6 +13,9 @@ import {
   type SessionUser,
 } from "./lib/api";
 import { useFriendEvents } from "./lib/friends-events";
+
+// The game (three.js, mediasoup) loads only after sign-in.
+const Lobby = lazy(() => import("./components/Lobby"));
 
 type AnonymousView = "landing" | "auth";
 
@@ -25,7 +28,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   google_failed: "Google sign-in failed. Please try again.",
 };
 
-/** Reads and removes ?authError from the URL. Runs once, before first render. */
+/** removes ?authError from the URL. */
 function takeAuthError(): string | null {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("authError");
@@ -45,7 +48,7 @@ function takeAuthError(): string | null {
 const initialAuthError = takeAuthError();
 
 function App() {
-  // undefined = still checking the session, null = signed out.
+  
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
   const [view, setView] = useState<AnonymousView>(
     initialAuthError ? "auth" : "landing",
@@ -54,9 +57,19 @@ function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [friends, setFriends] = useState<FriendsPayload | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
+  
+  const [lobby, setLobby] = useState<{ id: string; name: string } | null>(
+    null,
+  );
+  // Shown on the lobby picker after being sent back from the game.
+  const [lobbyNotice, setLobbyNotice] = useState<string | null>(null);
 
-  // Under React StrictMode this effect runs twice in development; getMe is a
-  // cheap, idempotent GET, so both calls are harmless.
+  const joinLobby = useCallback((next: { id: string; name: string }) => {
+    setLobbyNotice(null);
+    setLobby(next);
+  }, []);
+
+  
   useEffect(() => {
     let active = true;
     getMe()
@@ -76,8 +89,7 @@ function App() {
     try {
       await signOut();
     } catch {
-      // Even if the request fails, drop the local session and return to the
-      // landing page; the user can sign in again.
+      
     } finally {
       setSigningOut(false);
       setUser(null);
@@ -85,10 +97,12 @@ function App() {
       setNotice(null);
       setFriends(null);
       setFriendsOpen(false);
+      setLobby(null);
+      setLobbyNotice(null);
     }
   }, []);
 
-  /** Canonical friends state. SSE events and every mutation call this. */
+  /** friends state. SSE events and every mutation call this. */
   const refreshFriends = useCallback(async () => {
     try {
       setFriends(await getFriends());
@@ -97,8 +111,7 @@ function App() {
         await handleSignOut();
         return;
       }
-      // Transient failure: keep the last known lists. The next event or page
-      // open will try again.
+      
     }
   }, [handleSignOut]);
 
@@ -106,18 +119,17 @@ function App() {
   // clears both pieces of friends state itself.
   useEffect(() => {
     if (!user || user.needsUsername) return;
-    // Initial server fetch for an external system; the rule assumes local state.
-    // oxlint-disable-next-line react/set-state-in-effect
+    
     void refreshFriends();
   }, [user, refreshFriends]);
 
-  // Realtime updates: the server pushes a hint, we refetch the list.
+  //  the server pushes a hint, we refetch the list.
   useFriendEvents(Boolean(user && !user.needsUsername), () => {
     void refreshFriends();
   });
 
   const openFriends = useCallback(() => {
-    // Pointer lock would swallow clicks in the overlay.
+    
     if (document.pointerLockElement) {
       void document.exitPointerLock();
     }
@@ -159,18 +171,48 @@ function App() {
   if (user) {
     return (
       <main className="relative h-screen w-screen bg-slate-950">
-        <Lobby
-          user={user}
-          onSignOut={handleSignOut}
-          signingOut={signingOut}
-          pendingFriendRequests={friends?.incoming.length ?? 0}
-          onOpenFriends={openFriends}
-        />
+        {lobby ? (
+          <Suspense fallback={null}>
+            <Lobby
+              //  new lobby id remounts the game, clean disconnect, new ticket.
+              key={lobby.id}
+              user={user}
+              onSignOut={handleSignOut}
+              signingOut={signingOut}
+              pendingFriendRequests={friends?.incoming.length ?? 0}
+              onOpenFriends={openFriends}
+              lobbyId={lobby.id}
+              lobbyName={lobby.name}
+              onChangeLobby={() => setLobby(null)}
+              onReplaced={() => {
+                setLobby(null);
+                setLobbyNotice(
+                  "You were disconnected because your account joined the game from another tab or device.",
+                );
+              }}
+            />
+          </Suspense>
+        ) : (
+          <LobbyPicker
+            user={user}
+            onJoin={joinLobby}
+            notice={lobbyNotice}
+            onSignOut={handleSignOut}
+            signingOut={signingOut}
+            pendingFriendRequests={friends?.incoming.length ?? 0}
+            onOpenFriends={openFriends}
+          />
+        )}
         {friendsOpen && (
           <Friends
             friends={friends}
             onRefresh={refreshFriends}
             onClose={closeFriends}
+            currentLobbyId={lobby?.id ?? null}
+            onJoinLobby={(next) => {
+              closeFriends();
+              joinLobby(next);
+            }}
           />
         )}
       </main>

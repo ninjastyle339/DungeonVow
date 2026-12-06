@@ -5,8 +5,8 @@ import type {
   Consumer,
   RtpParameters,
   RtpCapabilities,
+  WebRtcServer,
 } from "mediasoup/types";
-import { env } from "../env.js";
 export class VoicePeer {
   readonly id: string;
   private router: Router;
@@ -30,13 +30,8 @@ export class VoicePeer {
   }
   private async createTransport(): Promise<WebRtcTransport> {
     const transport = await this.router.createWebRtcTransport({
-      listenInfos: [
-        {
-          protocol: "udp",
-          ip: "0.0.0.0",
-          announcedAddress: "192.168.2.13",
-        },
-      ],
+      // Set by Sfu.createRouter: the shared single-port server.
+      webRtcServer: this.router.appData.webRtcServer as WebRtcServer,
       enableUdp: true,
       enableTcp: false,
       preferUdp: true,

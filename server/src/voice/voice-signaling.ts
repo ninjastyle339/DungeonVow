@@ -40,6 +40,31 @@ function sendResponse(client: Client, response: VoiceResponse): void {
     client.pendingSignals.push(message);
   }
 }
+function leaveVoiceRoom(
+  client: Client,
+  voiceManager: VoiceManager,
+  clients: Map<string, Client>,
+): void {
+  const roomId = client.voiceRoomId;
+  if (!roomId) return;
+  const room = voiceManager.getRoom(roomId);
+  const producerIds =
+    room
+      ?.getPeer(client.id)
+      ?.getProducers()
+      .map((producer) => producer.id) ?? [];
+  const otherPeers =
+    room?.getPeers().filter((peer) => peer.id !== client.id) ?? [];
+  voiceManager.leaveRoom(roomId, client.id);
+  client.voiceRoomId = undefined;
+  for (const otherPeer of otherPeers) {
+    const otherClient = clients.get(otherPeer.id);
+    if (!otherClient) continue;
+    for (const producerId of producerIds) {
+      sendNotification(otherClient, { type: "producer-closed", producerId });
+    }
+  }
+}
 function getTransport(
   peer: VoicePeer,
   direction: TransportDirection,
@@ -57,17 +82,17 @@ export async function handleVoiceRequest(
   try {
     switch (request.type) {
       case "join-room": {
-        if (client.voiceRoomId) {
-          voiceManager.leaveRoom(client.voiceRoomId, client.id);
-        }
-        const peer = await voiceManager.joinRoom(request.roomId, client.id);
-        client.voiceRoomId = request.roomId;
-        const room = voiceManager.getRoom(request.roomId);
+        leaveVoiceRoom(client, voiceManager, clients);
+        // The voice room is always the player's lobby, whatever the client asks for.
+        const roomId = client.lobbyId;
+        const peer = await voiceManager.joinRoom(roomId, client.id);
+        client.voiceRoomId = roomId;
+        const room = voiceManager.getRoom(roomId);
         if (!room) throw new Error("Voice room was not found");
         sendResponse(client, {
           type: "room-joined",
           requestId: request.requestId,
-          roomId: request.roomId,
+          roomId,
           routerRtpCapabilities: room.router.rtpCapabilities,
         });
         for (const existingPeer of room.getPeers()) {
@@ -128,10 +153,7 @@ export async function handleVoiceRequest(
         break;
       }
       case "leave-room": {
-        if (client.voiceRoomId) {
-          voiceManager.leaveRoom(client.voiceRoomId, client.id);
-          client.voiceRoomId = undefined;
-        }
+        leaveVoiceRoom(client, voiceManager, clients);
         sendResponse(client, {
           type: "room-left",
           requestId: request.requestId,
@@ -302,10 +324,7 @@ export function startVoiceSignaling(
     } catch (error) {
       console.error(`Voice signaling failed for ${client.id}:`, error);
     } finally {
-      if (client.voiceRoomId) {
-        voiceManager.leaveRoom(client.voiceRoomId, client.id);
-        client.voiceRoomId = undefined;
-      }
+      leaveVoiceRoom(client, voiceManager, clients);
       reader.releaseLock();
     }
   })();

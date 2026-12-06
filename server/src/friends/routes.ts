@@ -8,6 +8,8 @@ import {
   USERNAME_MAX_LENGTH,
 } from "../auth/validation.js";
 import { pool } from "../db/pool.js";
+import { getUserLobby } from "../network/webtransport.js";
+import { LOBBIES } from "../play/lobbies.js";
 import { friendsEventsHandler, publishFriendsChanged } from "./events.js";
 import type { FriendsChangeReason } from "./events.js";
 
@@ -54,9 +56,15 @@ function notFound(res: Response): void {
 }
 
 function friend(row: FriendRow) {
+  const lobbyId = getUserLobby(row.id);
+  const lobby = LOBBIES.find((l) => l.id === lobbyId);
   return {
     id: row.id,
     username: row.username,
+    // Online means in the game world, not just signed in.
+    online: lobbyId !== null,
+    // Only accepted friends reach here, so strangers never see a lobby.
+    lobby: lobby ? { id: lobby.id, name: lobby.name } : null,
   };
 }
 

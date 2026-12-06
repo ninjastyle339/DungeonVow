@@ -331,21 +331,9 @@ export class SfuVoiceClient {
         type: "resume-consumer",
         consumerId: response.consumerId,
       });
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // The peer may have left while we were waiting on the server.
+      if (!this.consumers.has(producerId)) return;
 
-      const stats = await consumer.getStats();
-      console.log("Consumer statsL ", [...stats.values()]);
-      for (const stat of stats.values()) {
-        if (stat.type === "inbound-rtp") {
-          console.log("Incoming audio RTP stats:", {
-            packetsReceived: stat.packetsReceived,
-            bytesReceived: stat.bytesReceived,
-            packetsLost: stat.packetsLost,
-            audioLevel: stat.audioLevel,
-            totalSamplesReceived: stat.totalSamplesReceived,
-          });
-        }
-      }
       // Give VoiceChat the remote audio stream.
       const stream = new MediaStream([consumer.track]);
       console.log("Consumer created: ", {

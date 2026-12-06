@@ -46,7 +46,10 @@ interface Options {
   noticeRef: RefObject<HTMLDivElement | null>;
   statusRef: RefObject<HTMLDivElement | null>;
   assetsBaseURL?: string;
+  lobbyId: string;
   onAuthRequired?: () => void | Promise<void>;
+  /** The same account joined from another tab or device. */
+  onReplaced?: () => void;
 }
 interface PlayerState {
   id: string;
@@ -74,21 +77,26 @@ export function useAshenVowViewer({
   noticeRef,
   statusRef,
   assetsBaseURL = "/assets/",
+  lobbyId,
   onAuthRequired,
+  onReplaced,
 }: Options) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [api, setApi] = useState<ViewerApi | null>(null);
   const onAuthRequiredRef = useRef(onAuthRequired);
+  const onReplacedRef = useRef(onReplaced);
 
   useEffect(() => {
     onAuthRequiredRef.current = onAuthRequired;
-  }, [onAuthRequired]);
+    onReplacedRef.current = onReplaced;
+  }, [onAuthRequired, onReplaced]);
   const [voiceTransport, setVoiceTransport] = useState<VoiceTransport | null>(
     null,
   );
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [peerIds, setPeerIds] = useState<string[]>([]);
+  // Remote player id -> username, from the control stream.
+  const [playerNames, setPlayerNames] = useState<Record<string, string>>({});
 
   interface RemotePlayer {
     mesh: THREE.Mesh;
@@ -114,6 +122,8 @@ export function useAshenVowViewer({
         const mesh = new THREE.Mesh(remoteGeometry, remoteMaterial);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.position.set(state.x, state.y + 0.9, state.z);
+        mesh.rotation.y = state.ry;
         scene.add(mesh);
         player = {
           mesh,
@@ -122,29 +132,33 @@ export function useAshenVowViewer({
         };
         remotePlayers.set(state.id, player);
       }
-      setPeerIds((current) =>
-        current.includes(state.id) ? current : [...current, state.id],
-      );
       player.target.set(state.x, state.y + 0.9, state.z);
       player.targetYaw = state.ry;
     }
     function removeRemotePlayer(id: string) {
+      setPlayerNames((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
       const player = remotePlayers.get(id);
       if (!player) return;
       scene.remove(player.mesh);
       remotePlayers.delete(id);
-      setPeerIds((current) => current.filter((peerId) => peerId !== id));
     }
     let transport: WebTransport | null = null;
     let datagramWriter: WritableStreamDefaultWriter<Uint8Array> | null = null;
     let voice: VoiceTransport | null = null;
+    let connecting = false;
     async function connectMultiplayer() {
-      if (transport) return;
+      if (transport || connecting) return;
+      connecting = true;
 
       let ticket: string;
       try {
-        ticket = await getPlayTicket();
+        ticket = await getPlayTicket(lobbyId);
       } catch (err) {
+        connecting = false;
         if (
           err instanceof ApiError &&
           (err.status === 401 || err.status === 403)
@@ -159,14 +173,24 @@ export function useAshenVowViewer({
 
       try {
         transport = await connectWebTransport(ticket);
+        connecting = false;
         const id = await handleIncomingControlStreams(
           transport,
           setPlayerId,
           removeRemotePlayer,
+          (id, username) =>
+            setPlayerNames((current) => ({ ...current, [id]: username })),
         );
         console.log("Connected to multiplayer server");
         transport.closed
-          .then((info) => console.log("CLOSED OK", info.closeCode, info.reason))
+          .then((info) => {
+            console.log("CLOSED OK", info.closeCode, info.reason);
+            // 4000: the server dropped this connection because the same
+            // account joined from somewhere else.
+            if (info.closeCode === 4000 && !cancelled) {
+              onReplacedRef.current?.();
+            }
+          })
           .catch((err) => console.log("CLOSED ERR ", err));
         const current = transport;
         current.closed
@@ -187,7 +211,6 @@ export function useAshenVowViewer({
         const reader = transport.datagrams.readable.getReader();
         datagramWriter = writer;
         sendLocalState();
-        const decoder = new TextDecoder();
         try {
           while (true) {
             const { value, done } = await reader.read();
@@ -211,6 +234,7 @@ export function useAshenVowViewer({
         console.log("Disconnected from multiplayer server");
       } catch (err) {
         console.error("WebTransport connection failed:", err);
+        connecting = false;
         transport = null;
       }
       // if (socket && socket.readyState !== WebSocket.CLOSED) return;
@@ -819,9 +843,9 @@ export function useAshenVowViewer({
       transport?.close();
       setVoiceTransport(null);
       setPlayerId(null);
-      setPeerIds([]);
+      setPlayerNames({});
     };
-  }, [assetsBaseURL]);
+  }, [assetsBaseURL, lobbyId]);
 
-  return { progress, error, api, voiceTransport, playerId, peerIds };
+  return { progress, error, api, voiceTransport, playerId, playerNames };
 }

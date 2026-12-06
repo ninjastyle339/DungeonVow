@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 
-export type FriendsChangeReason = "request" | "accepted" | "removed";
+export type FriendsChangeReason =
+  | "request"
+  | "accepted"
+  | "removed"
+  | "presence";
 
 const FALLBACK_REASON: FriendsChangeReason = "request";
 
@@ -10,7 +14,8 @@ function readReason(data: string): FriendsChangeReason {
     if (
       parsed.reason === "accepted" ||
       parsed.reason === "removed" ||
-      parsed.reason === "request"
+      parsed.reason === "request" ||
+      parsed.reason === "presence"
     ) {
       return parsed.reason;
     }

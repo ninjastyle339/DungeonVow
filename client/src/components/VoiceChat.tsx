@@ -15,6 +15,8 @@ type VoiceChatProps = {
   ) => () => void;
 
   localPlayerId: string | null;
+  localUsername: string;
+  playerNames: Record<string, string>;
   getSpatialAudioState: () => SpatialAudioState;
 };
 
@@ -29,6 +31,8 @@ export function VoiceChat({
   sendSignal,
   subscribeToSignals,
   localPlayerId,
+  localUsername,
+  playerNames,
   getSpatialAudioState,
 }: VoiceChatProps) {
   const voiceRef = useRef<SfuVoiceClient | null>(null);
@@ -317,7 +321,7 @@ export function VoiceChat({
       {enabled && (
         <div className="flex flex-col gap-2">
           <p className="text-sm">
-            Your ID: {localPlayerId ?? "Waiting for ID..."}
+            You: {localUsername}
           </p>
 
           <p className="text-sm">Voice room: {roomId}</p>
@@ -327,7 +331,7 @@ export function VoiceChat({
           {connectedPeers.size > 0 && (
             <div className="text-xs text-white/70">
               {[...connectedPeers].map((peerId) => (
-                <p key={peerId}>{peerId}</p>
+                <p key={peerId}>{playerNames[peerId] ?? peerId}</p>
               ))}
             </div>
           )}

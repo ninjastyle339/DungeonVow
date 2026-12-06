@@ -2,6 +2,7 @@ export async function handleIncomingControlStreams(
   session: WebTransport,
   setPlayerId: (value: string) => void,
   removeRemotePlayer: (value: string) => void,
+  setPlayerName: (id: string, username: string) => void,
 ): Promise<string> {
   let resolveWelcome!: (id: string) => void;
   const welcomePromise = new Promise<string>((resolve) => {
@@ -13,6 +14,7 @@ export async function handleIncomingControlStreams(
         stream,
         setPlayerId,
         removeRemotePlayer,
+        setPlayerName,
         resolveWelcome,
       );
     }
@@ -24,6 +26,7 @@ async function handleControlStream(
   stream: ReadableStream<Uint8Array>,
   setPlayerId: (value: string) => void,
   removeRemotePlayer: (value: string) => void,
+  setPlayerName: (id: string, username: string) => void,
   resolveWelcome: (value: string) => void,
 ) {
   const reader = stream.getReader();
@@ -43,6 +46,7 @@ async function handleControlStream(
           data,
           setPlayerId,
           removeRemotePlayer,
+          setPlayerName,
           resolveWelcome,
         );
       }
@@ -53,6 +57,7 @@ async function handleControlStream(
         JSON.parse(buffer),
         setPlayerId,
         removeRemotePlayer,
+        setPlayerName,
         resolveWelcome,
       );
   } catch (err) {
@@ -65,13 +70,20 @@ function handleControlMessage(
   message: any,
   setPlayerId: (value: string) => void,
   removeRemotePlayer: (value: string) => void,
+  setPlayerName: (id: string, username: string) => void,
   resolveWelcome: (value: string) => void,
 ) {
   switch (message.type) {
     case "welcome":
       setPlayerId(message.id);
+      for (const player of message.players ?? []) {
+        setPlayerName(player.id, player.username);
+      }
       resolveWelcome(message.id);
       console.log("welcome");
+      break;
+    case "join":
+      setPlayerName(message.player.id, message.player.username);
       break;
     case "leave":
       removeRemotePlayer(message.id);

@@ -1,7 +1,4 @@
-import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import { env } from "./env.js";
@@ -34,25 +31,9 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
-const clientDist = fileURLToPath(new URL("../../client/dist", import.meta.url));
-const clientIndex = path.join(clientDist, "index.html");
-const servesClient = env.isProduction && existsSync(clientIndex);
-
-if (servesClient) {
-  app.use(express.static(clientDist));
-  // SPA fallback for client-side routes. Registered before the 404 handler.
-  app.use((req, res, next) => {
-    if (req.method !== "GET" || req.path.startsWith("/api/")) {
-      next();
-      return;
-    }
-    res.sendFile(clientIndex);
-  });
-} else {
-  app.get("/", (_req, res) => {
-    res.send("Game server running");
-  });
-}
+app.get("/", (_req, res) => {
+  res.send("Game server running");
+});
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found." });

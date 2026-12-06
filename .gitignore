@@ -9,3 +9,7 @@ client/dist
 # Local environment (contains secrets)
 .env
 server/.env
+
+# OS / profiler junk
+.DS_Store
+*.0x/

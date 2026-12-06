@@ -1,16 +1,13 @@
-// Baked in by Vite at build time. Deployments set this to
-// https://<domain>:4443/wt; local development falls back to the loopback server.
-const WEBTRANSPORT_URL =
-  (import.meta.env.VITE_WEBTRANSPORT_URL as string | undefined) ??
-  "https://127.0.0.1:4443/wt";
+// Production: the game server runs on UDP 4443 of the same host as the site.
+// Development: the loopback server.
+const WEBTRANSPORT_URL = import.meta.env.DEV
+  ? "https://127.0.0.1:4443/wt"
+  : `https://${location.hostname}:4443/wt`;
 
-// Local development uses a self-signed certificate, so that exact certificate is
-// pinned by hash instead of a CA chain. Deployments set
-// VITE_WEBTRANSPORT_CERT_HASH to an empty string, which makes the browser
-// validate the real (Let's Encrypt) certificate normally.
-const CERT_HASH =
-  (import.meta.env.VITE_WEBTRANSPORT_CERT_HASH as string | undefined) ??
-  "87:3B:F1:DB:55:8B:96:A0:43:C5:09:AF:9A:66:46:D4:32:8A:FE:DB:4D:E4:39:8C:86:45:85:D9:AF:D9:B2:5A";
+
+const CERT_HASH = import.meta.env.DEV
+  ? "87:3B:F1:DB:55:8B:96:A0:43:C5:09:AF:9A:66:46:D4:32:8A:FE:DB:4D:E4:39:8C:86:45:85:D9:AF:D9:B2:5A"
+  : "";
 
 function transportOptions(): WebTransportOptions {
   if (!CERT_HASH) return {};
@@ -24,8 +21,7 @@ export async function connectWebTransport(
     throw new Error("WebTransport is not supported by this browser");
   }
   console.log("Connecting to WebTransport server...");
-  // The ticket is single-use and expires after 60 seconds; it authorizes this
-  // connection without putting the session cookie on the game socket.
+  
   const url = `${WEBTRANSPORT_URL}?ticket=${encodeURIComponent(ticket)}`;
   const transport = new WebTransport(url, transportOptions());
   try {

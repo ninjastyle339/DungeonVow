@@ -41,10 +41,19 @@ export const env = {
       process.env.GOOGLE_REDIRECT_URI ||
       `${clientOrigin}/api/auth/google/callback`,
   },
+  // WebTransport TLS. Defaults are the local self-signed dev certificate;
+  // deployment points these at the Let's Encrypt certificate.
+  wt: {
+    certPath:
+      process.env.WT_CERT_PATH ??
+      fileURLToPath(new URL("../certs/cert.pem", import.meta.url)),
+    keyPath:
+      process.env.WT_KEY_PATH ??
+      fileURLToPath(new URL("../certs/key.pem", import.meta.url)),
+  },
+  // mediasoup voice: one UDP port, announced as the server's public IP.
   rtc: {
-    minPort: Number(process.env.RTC_MIN_PORT ?? 40000),
-    maxPort: Number(process.env.RTC_MAX_PORT ?? 40100),
-    listenIp: process.env.RTC_LISTEN_IP ?? "0.0.0.0",
+    port: Number(process.env.RTC_PORT ?? 40000),
     announcedAddress: process.env.RTC_ANNOUNCED_IP ?? "127.0.0.1",
   },
 };

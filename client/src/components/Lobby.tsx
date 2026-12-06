@@ -8,6 +8,10 @@ interface LobbyProps {
   signingOut: boolean;
   pendingFriendRequests: number;
   onOpenFriends: () => void;
+  lobbyId: string;
+  lobbyName: string;
+  onChangeLobby: () => void;
+  onReplaced: () => void;
 }
 
 export default function Lobby({
@@ -16,6 +20,10 @@ export default function Lobby({
   signingOut,
   pendingFriendRequests,
   onOpenFriends,
+  lobbyId,
+  lobbyName,
+  onChangeLobby,
+  onReplaced,
 }: LobbyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -26,14 +34,16 @@ export default function Lobby({
   const [routes, setRoutes] = useState(false);
   const [collision, setCollision] = useState(false);
 
-  const { progress, error, api, voiceTransport, playerId, peerIds } =
+  const { progress, error, api, voiceTransport, playerId, playerNames } =
     useAshenVowViewer({
       containerRef,
       tipRef,
       noticeRef,
       statusRef,
       assetsBaseURL: "/assets/",
+      lobbyId,
       onAuthRequired: onSignOut,
+      onReplaced,
     });
 
   const ready = api !== null;
@@ -62,6 +72,8 @@ export default function Lobby({
           )}
         </button>
         <span className="h-4 w-px bg-white/10" aria-hidden="true" />
+        <span className="text-xs font-medium text-white/60">{lobbyName}</span>
+        <span className="h-4 w-px bg-white/10" aria-hidden="true" />
         <span className="max-w-[140px] truncate text-xs font-medium text-white/85">
           {user.username}
         </span>
@@ -77,6 +89,8 @@ export default function Lobby({
 
       {/* Toolbar */}
       <div className="absolute top-3 left-3 flex gap-2 z-10">
+        <button onClick={onChangeLobby}>Change lobby</button>
+
         <button disabled={!ready} onClick={() => api?.overview()}>
           Overview
         </button>
@@ -136,7 +150,9 @@ export default function Lobby({
             sendSignal={voiceTransport.sendSignal}
             subscribeToSignals={voiceTransport.subscribeToSignals}
             localPlayerId={playerId}
-            roomId="main-lobby"
+            localUsername={user.username ?? ""}
+            playerNames={playerNames}
+            roomId={lobbyId}
             getSpatialAudioState={api.getSpatialAudioState}
           />
         </div>

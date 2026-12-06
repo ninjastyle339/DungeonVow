@@ -1,6 +1,11 @@
 import type { RequestHandler, Response } from "express";
+import { pool } from "../db/pool.js";
 
-export type FriendsChangeReason = "request" | "accepted" | "removed";
+export type FriendsChangeReason =
+  | "request"
+  | "accepted"
+  | "removed"
+  | "presence";
 
 const MAX_STREAMS_PER_USER = 5;
 const HEARTBEAT_INTERVAL_MS = 20_000;
@@ -32,6 +37,28 @@ export function publishFriendsChanged(
   const chunk = `event: friends-changed\ndata: ${JSON.stringify({ reason })}\n\n`;
   for (const stream of streams) {
     write(stream, chunk);
+  }
+}
+
+/**
+ * Tells this user's friends that they entered or left the game, so their
+ * friends lists refetch the online status.
+ */
+export async function publishPresenceChanged(userId: string): Promise<void> {
+  try {
+    const { rows } = await pool.query<{ friend_id: string }>(
+      `SELECT CASE WHEN requester_id = $1 THEN addressee_id
+                   ELSE requester_id END AS friend_id
+         FROM friendships
+        WHERE status = 'accepted'
+          AND (requester_id = $1 OR addressee_id = $1)`,
+      [userId],
+    );
+    for (const row of rows) {
+      publishFriendsChanged(row.friend_id, "presence");
+    }
+  } catch (error) {
+    console.error("Could not publish presence change:", error);
   }
 }
 

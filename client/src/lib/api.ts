@@ -117,16 +117,34 @@ export async function signOut(): Promise<void> {
 }
 
 /** Short-lived, single-use credential for the WebTransport handshake. */
-export async function getPlayTicket(): Promise<string> {
+export async function getPlayTicket(lobbyId: string): Promise<string> {
   const data = await request<{ ticket: string }>("/api/play/ticket", {
     method: "POST",
+    body: { lobbyId },
   });
   return data.ticket;
+}
+
+export interface LobbyInfo {
+  id: string;
+  name: string;
+  players: number;
+}
+
+export async function getLobbies(): Promise<LobbyInfo[]> {
+  return request<LobbyInfo[]>("/api/play/lobbies");
 }
 
 export interface FriendUser {
   id: string;
   username: string;
+}
+
+export interface Friend extends FriendUser {
+  /** In the game world right now. */
+  online: boolean;
+  /** The lobby they are playing in, or null when offline. */
+  lobby: { id: string; name: string } | null;
 }
 
 export interface FriendRequest {
@@ -136,7 +154,7 @@ export interface FriendRequest {
 }
 
 export interface FriendsPayload {
-  friends: FriendUser[];
+  friends: Friend[];
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
 }

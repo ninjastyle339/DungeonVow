@@ -1,4 +1,5 @@
 services:
+  # Reverse proxy on 80/443. Routes ${DOMAIN} to the frontend container.
   nginx-proxy:
     image: jwilder/nginx-proxy
     restart: unless-stopped
@@ -8,12 +9,11 @@ services:
     volumes:
       - /var/run/docker.sock:/tmp/docker.sock:ro
       - certs:/etc/nginx/certs
+      - vhost:/etc/nginx/vhost.d
       - html:/usr/share/nginx/html
       - acme:/etc/acme.sh
-      - ./proxy/vhost.d:/etc/nginx/vhost.d
-    networks:
-      - proxy
 
+  # Issues and renews the Let's Encrypt certificate into the certs volume.
   acme:
     image: nginxproxy/acme-companion
     restart: unless-stopped
@@ -27,46 +27,41 @@ services:
       - acme:/etc/acme.sh
     environment:
       DEFAULT_EMAIL: ${EMAIL}
-    networks:
-      - proxy
 
-  # Serves both the SPA and the HTTP API, behind nginx-proxy, and owns the
-  # WebTransport socket directly because nginx cannot proxy HTTP/3 datagrams.
-  app:
-    build:
-      context: .
-      args:
-        VITE_WEBTRANSPORT_URL: https://${DOMAIN}:4443/wt
-        VITE_WEBTRANSPORT_CERT_HASH: ""
-    image: ashen-vow
+  # Serves the built client and proxies /api to the backend.
+  frontend:
+    build: client
+    restart: unless-stopped
+    environment:
+      VIRTUAL_HOST: ${DOMAIN}
+      LETSENCRYPT_HOST: ${DOMAIN}
+
+  # HTTP API (3000, reached through the frontend), plus the game (UDP 4443)
+  # and voice (UDP 40000), which are published directly because nginx cannot
+  # proxy them.
+  backend:
+    build: server
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+    ports:
+      - "4443:4443/udp"
+      - "40000:40000/udp"
+    volumes:
+      # The game port uses the same Let's Encrypt certificate as the website.
+      - certs:/etc/nginx/certs:ro
     environment:
       NODE_ENV: production
-      CLIENT_ORIGIN: https://${DOMAIN}
       DATABASE_URL: postgresql://ashen:${POSTGRES_PASSWORD}@db:5432/webtp
       SESSION_SECRET: ${SESSION_SECRET}
-      # The Let's Encrypt certificate that acme-companion writes to the shared
-      # volume, so the game port is validated by a normal CA instead of a pin.
-      WT_CERT_PATH: /etc/nginx/certs/${DOMAIN}/fullchain.pem
-      WT_KEY_PATH: /etc/nginx/certs/${DOMAIN}/key.pem
-      VIRTUAL_HOST: ${DOMAIN}
-      VIRTUAL_PORT: 3000
-      LETSENCRYPT_HOST: ${DOMAIN}
+      CLIENT_ORIGIN: https://${DOMAIN}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/auth/google/callback
-    ports:
-      - "4443:4443/udp"
-    expose:
-      - "3000"
-    volumes:
-      - certs:/etc/nginx/certs:ro
-    networks:
-      - proxy
-      - internal
+      WT_CERT_PATH: /etc/nginx/certs/${DOMAIN}/fullchain.pem
+      WT_KEY_PATH: /etc/nginx/certs/${DOMAIN}/key.pem
+      RTC_ANNOUNCED_IP: ${PUBLIC_IP}
 
   db:
     image: postgres:16-alpine
@@ -82,15 +77,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks:
-      - internal
 
 volumes:
   certs:
+  vhost:
   html:
   acme:
   pgdata:
-
-networks:
-  proxy:
-  internal:
