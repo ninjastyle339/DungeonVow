@@ -69,11 +69,10 @@ Runs on a single DigitalOcean VM with Docker Compose (`Dockerfile`,
 
 ## Contributions
 
-> Describe the contribution of each team member to the project. Please provide the full name of each team member (but no student number).
-Shakhriyor Abdullaev
+### Shakhriyor Abdullaev
   - Built the overall architecture of multiplayer (websockets -> webtransport, webrtc and voicechat)
   - Load tester
-Rayyan Naseer
+### Rayyan Naseer
   - Did all the user interface
   - Authentication (Signup, login, tickets)
   - Friends list
