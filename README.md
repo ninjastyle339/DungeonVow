@@ -8,7 +8,6 @@
 
 ## Project Description
 
-> Provide a detailed description of your app
 A multiplayer lobby where you're able to interact with other players through voice chat. A big part of this project was load testing.
 
 ## Development
