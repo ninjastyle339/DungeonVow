@@ -110,6 +110,7 @@ docker compose up -d --build
 ### Shakhriyor Abdullaev
   - Built the overall architecture of multiplayer (websockets -> webtransport, webrtc and voicechat)
   - Load tester
+  - Integrated the SFU server
 ### Rayyan Naseer
   - Did all the user interface
   - Authentication (Signup, login, tickets)
