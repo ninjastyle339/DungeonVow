@@ -4,7 +4,7 @@
 
 - Deployed URL: https://cscc09f26-project-group-15.amazingcloud.space
 
-- Video URL: 
+- Video URL:  https://www.youtube.com/watch?v=qRN4L4RNVcI
 
 ## Project Description
 
@@ -38,6 +38,16 @@ crashing.
 Another but more interesting bug was that every now and then a clone would appear on top of the player when the user joins in. This clone would then follow him. So it seems like the server was somehow sending his own position 
 back to him. This bug was tricky because it would only happen so rarely but after getting lucky I realized that the client wouldn't receive his own id from the server sometimes. Turns out it was because we were transmitting
 the clients id through a datagram which would would drop sometimes. The client never knew it's id so it wouldn't skip over it's position when the server sends back the position of all players back. So we made an extra incoming stream instead on join but obviously the player positions were still being transmitted by datagrams. This goes to show that datagrams really are unreliable. 
+
+For sign in we mostly used the ideas from lab 5. Passwords are hashed with bcrypt, the session is stored server side with express-session and the browser just holds a cookie, and we added Google sign in on top of that. The problem is that this only protects the HTTP routes. The game connection is WebTransport on a completely separate UDP port that never goes through Express, so there's no session middleware there to check who's connecting. So we added play tickets. When you join a lobby the client asks the API for a ticket, which only works if you're signed in, and the server gives back a random token that's single use and expires after 60 seconds. The client sends that token when it opens the WebTransport connection and the game server checks it against the database before letting you in. The ticket also stores which lobby you picked.
+
+Adding multiple lobbies ,basically rooms, each with its own players and voice chat, was harder than expected. We had built WebTransport and the voice chat around there being one lobby, so everything assumed every connected player was in the same world. The server just had one list of players and sent everyone's position to everyone, and there was one voice room. To split players up we had to refactor a good amount of it. Every player now has a lobby attached through their ticket, snapshots are built per lobby, join and leave messages only go to people in the same lobby, and each lobby gets its own voice room. Then on the client we needed a lobby picker screen with live player counts and a way to fully disconnect and reconnect when switching lobbies.
+
+For the friends list we wanted updates to show up right away, like when someone sends you a request or a friend comes online. Server-Sent Events was practically perfect for this. Simple to implement. We kept the events really small, the server just says "something changed" and the client refetches the friends list.
+
+Deploying came with its own problems since a few things that worked locally didn't carry over to the VM. Locally the game server uses a self-signed certificate, but on the VM it needs a real one, so it reuses the same Let's Encrypt certificate that nginx uses for the website. Nginx also can't proxy WebTransport or the voice chat since they run over UDP, so the backend opens those ports directly instead of going through nginx. And voice chat didn't work at first because mediasoup has to tell browsers the server's public IP, which locally is just 127.0.0.1, so we had to make that configurable.
+
+Our git usage was extremely messy and probably the unintended way to use git, we had an error early on where we could not merge with main and so we kept using other branches to push and merge, before using roundabout ways to get those files into main, our proposal says we would aim to learn to git efficiently and the exact opposite of that has probably happened here, however it isnt large bottleneck since only two people are working on the project.
 
 ### Architecture
 
@@ -81,7 +91,7 @@ rsync -avz --delete \
 
 ssh -i ~/.ssh/id_ed25519 root@cscc09f26-project-group-15.amazingcloud.space
 cd /srv/cscc09f26-project-group-15
-docker compose up -d --build --remove-orphans
+docker compose up -d --build 
 ```
 
 `docker compose ps` and `docker compose logs -f backend` are useful for checking on it.
@@ -93,7 +103,7 @@ docker compose up -d --build --remove-orphans
 
 1. WebRtc Integration + SFU server. Learning the fundamentals of webrtc is a relatively different field but the api does abstract a lot of it. However, there's a lot of moving pieces which must be managed carefully and cleanly. 
 2. Asynchronous programming is painful sometimes especially with the unique bugs that occur. Accounting for race conditions, control flow, etc.. when then project becomes really large.
-3. Software Design. Making sure the software is scalable and easier to integrate when adding new features which is a big thing we learned along the way because as the project grows it becomes a lot harder to debug and add new features.
+3. Software Design. Making sure the software is scalable and easier to integrate when adding new features which is a big thing we learned along the way because as the project grows it becomes a lot harder to debug and add new features. For example: creating new lobbies as mentioned earlier, or delete account 
 
 ## Contributions
 
@@ -109,6 +119,8 @@ docker compose up -d --build --remove-orphans
   - Built the system for multiple lobbies
 ## One more thing? 
 
+### Assumptions and limitations
 
-
-> Any additional comment you want to share with the course staff
+- Each email can only have one account. If you signed up with a password you can't later use Google sign in with the same email, and the other way around.
+- There's no two-factor authentication.
+- If your connection drops you might not realize it. The game doesn't refresh or show anything, you just stay in the world, but other players stop moving and nobody sees you. Refreshing the page fixes it.
