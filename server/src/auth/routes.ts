@@ -22,6 +22,8 @@ import {
 } from "./validation.js";
 import type { UserRow } from "./types.js";
 import { USER_COLUMNS, rowToAuthUser, toPublicUser } from "./types.js";
+import { publishFriendsChanged } from "../friends/events.js";
+import { disconnectUser } from "../network/webtransport.js";
 
 export const authRouter = Router();
 
@@ -126,6 +128,30 @@ authRouter.post("/signin", signInLimiter, async (req, res) => {
 });
 
 authRouter.post("/signout", async (req, res) => {
+  await destroySession(req);
+  clearSessionCookie(res);
+  res.status(204).end();
+});
+
+authRouter.delete("/account", requireAuth, async (req, res) => {
+  if (!req.user) return;
+  const userId = req.user.id;
+
+  // Friendships are removed by the cascade, so find who to notify first.
+  const { rows } = await pool.query<{ other_id: string }>(
+    `SELECT CASE WHEN requester_id = $1 THEN addressee_id
+                 ELSE requester_id END AS other_id
+       FROM friendships
+      WHERE requester_id = $1 OR addressee_id = $1`,
+    [userId],
+  );
+
+  await pool.query("DELETE FROM users WHERE id = $1", [userId]);
+
+  for (const row of rows) {
+    publishFriendsChanged(row.other_id, "removed");
+  }
+  disconnectUser(userId);
   await destroySession(req);
   clearSessionCookie(res);
   res.status(204).end();

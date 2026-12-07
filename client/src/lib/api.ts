@@ -116,6 +116,10 @@ export async function signOut(): Promise<void> {
   await request<void>("/api/auth/signout", { method: "POST" });
 }
 
+export async function deleteAccount(): Promise<void> {
+  await request<void>("/api/auth/account", { method: "DELETE" });
+}
+
 /** Short-lived, single-use credential for the WebTransport handshake. */
 export async function getPlayTicket(lobbyId: string): Promise<string> {
   const data = await request<{ ticket: string }>("/api/play/ticket", {

@@ -105,6 +105,14 @@ export function getUserLobby(userId: string): string | null {
   }
   return null;
 }
+/** Drops a user from the game, e.g. after their account is deleted. */
+export function disconnectUser(userId: string): void {
+  for (const client of clients.values()) {
+    if (client.userId === userId) {
+      client.session.close({ closeCode: 4001, reason: "Account deleted" });
+    }
+  }
+}
 export function getLobbyPlayerCounts(): Map<string, number> {
   const counts = new Map<string, number>();
   for (const client of clients.values()) {

@@ -6,6 +6,7 @@ import Friends from "./components/Friends";
 import LobbyPicker from "./components/LobbyPicker";
 import {
   ApiError,
+  deleteAccount,
   getFriends,
   getMe,
   signOut,
@@ -102,6 +103,18 @@ function App() {
     }
   }, []);
 
+  const handleDeleteAccount = useCallback(async () => {
+    if (!window.confirm("Delete your account? This can't be undone.")) return;
+    try {
+      await deleteAccount();
+      await handleSignOut();
+    } catch (error) {
+      setLobbyNotice(
+        error instanceof Error ? error.message : "Could not delete your account.",
+      );
+    }
+  }, [handleSignOut]);
+
   /** friends state. SSE events and every mutation call this. */
   const refreshFriends = useCallback(async () => {
     try {
@@ -197,6 +210,7 @@ function App() {
             user={user}
             onJoin={joinLobby}
             notice={lobbyNotice}
+            onDeleteAccount={handleDeleteAccount}
             onSignOut={handleSignOut}
             signingOut={signingOut}
             pendingFriendRequests={friends?.incoming.length ?? 0}

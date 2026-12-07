@@ -10,6 +10,10 @@
 
 A multiplayer lobby where you're able to interact with other players through voice chat. 
 
+You sign up with an email and password or with Google, then pick one of three lobbies. Each lobby drops you into the same 3D map where you can walk around and see everyone else in that lobby moving in real time. Once you turn on voice chat you can talk to the other players, and the audio is spatial so voices come from where that player is standing and get quieter the further away they are.
+
+There's also a friends list. You can add people by username, accept or decline requests, and see which of your friends are online and what lobby they're in so you can jump into the same one. You can also delete your account from the lobby screen.
+
 ## Development
 Our first main task/challenge was making sure client server interaction was efficient. After finishing local player development we added multiplayer through websockets which we then load tested. Essentially every 20ms 
 the user would send their input (player position) to the server which the server would then send back to every other player right away. After building a load tester which would generate x user connections and constantly
@@ -70,7 +74,7 @@ To deploy, copy the code over and rebuild:
 ```sh
 rsync -avz --delete \
   --exclude .git --exclude node_modules --exclude dist --exclude .env \
-  --exclude .DS_Store --exclude server/certs --exclude '*.pem' \
+  --exclude .DS_Store --exclude server/certs --exclude '*.pem' --exclude SSH_KEYS \
   --include README.md --exclude '*.md' \
   -e "ssh -i ~/.ssh/id_ed25519" \
   ./ root@cscc09f26-project-group-15.amazingcloud.space:/srv/cscc09f26-project-group-15/

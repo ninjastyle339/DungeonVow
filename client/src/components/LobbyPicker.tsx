@@ -13,6 +13,7 @@ interface LobbyPickerProps {
   onOpenFriends: () => void;
   /** Why the player was sent back here, if they were. */
   notice: string | null;
+  onDeleteAccount: () => void | Promise<void>;
 }
 
 export default function LobbyPicker({
@@ -23,6 +24,7 @@ export default function LobbyPicker({
   pendingFriendRequests,
   onOpenFriends,
   notice,
+  onDeleteAccount,
 }: LobbyPickerProps) {
   const [lobbies, setLobbies] = useState<LobbyInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +139,16 @@ export default function LobbyPicker({
               className="rounded-md text-sm font-medium text-[#ffc574] transition hover:text-[#ffd899] focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none disabled:opacity-60"
             >
               {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => void onDeleteAccount()}
+              className="rounded-md text-xs text-red-300/70 transition hover:text-red-300 focus-visible:ring-2 focus-visible:ring-red-300/50 focus-visible:outline-none"
+            >
+              Delete account
             </button>
           </div>
         </div>
