@@ -36,12 +36,14 @@ function readReason(data: string): FriendsChangeReason {
 export function useFriendEvents(
   enabled: boolean,
   onChange: (reason: FriendsChangeReason) => void,
+  onPartyChange: () => void
 ): void {
   const handlerRef = useRef(onChange);
-
+  const partyRef = useRef(onPartyChange);
   useEffect(() => {
     handlerRef.current = onChange;
-  }, [onChange]);
+    partyRef.current = onPartyChange;
+  }, [onChange, onPartyChange]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -50,8 +52,11 @@ export function useFriendEvents(
     const handleChange = (event: MessageEvent<string>) => {
       handlerRef.current(readReason(event.data));
     };
-
+    const handleParty = () => partyRef.current();
     source.addEventListener("friends-changed", handleChange);
+    source.addEventListener("party-changed", handleParty);
+    //refetch on every reconnect, in case event was missed
+    source.addEventListener("open", handleParty);
 
     return () => {
       source.removeEventListener("friends-changed", handleChange);

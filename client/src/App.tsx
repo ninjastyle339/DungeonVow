@@ -14,7 +14,8 @@ import {
   type SessionUser,
 } from "./lib/api";
 import { useFriendEvents } from "./lib/friends-events";
-
+import { useParty } from "./lib/user-party";
+import PartyPanel from "./components/PartyPanel";
 // The game (three.js, mediasoup) loads only after sign-in.
 const Lobby = lazy(() => import("./components/Lobby"));
 
@@ -58,7 +59,7 @@ function App() {
   const [signingOut, setSigningOut] = useState(false);
   const [friends, setFriends] = useState<FriendsPayload | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
-  
+  const [partyOpen, setPartyOpen] = useState(false);
   const [lobby, setLobby] = useState<{ id: string; name: string } | null>(
     null,
   );
@@ -69,7 +70,11 @@ function App() {
     setLobbyNotice(null);
     setLobby(next);
   }, []);
-
+  const openParty = useCallback(() => {
+    if(document.pointerLockElement) document.exitPointerLock();
+    setPartyOpen(true);
+  }, []);
+  const closeParty = useCallback(() => setPartyOpen(false), []);
   
   useEffect(() => {
     let active = true;
@@ -98,6 +103,7 @@ function App() {
       setNotice(null);
       setFriends(null);
       setFriendsOpen(false);
+      setPartyOpen(false);
       setLobby(null);
       setLobbyNotice(null);
     }
@@ -137,9 +143,11 @@ function App() {
   }, [user, refreshFriends]);
 
   //  the server pushes a hint, we refetch the list.
-  useFriendEvents(Boolean(user && !user.needsUsername), () => {
+  const playable = Boolean(user && !user.needsUsername);
+  const {data: partyData, refresh: refreshParty} = useParty(playable);
+  useFriendEvents(playable, () => {
     void refreshFriends();
-  });
+  }, () => void refreshParty());
 
   const openFriends = useCallback(() => {
     
@@ -203,6 +211,8 @@ function App() {
                   "You were disconnected because your account joined the game from another tab or device.",
                 );
               }}
+              onOpenParty={openParty}
+              pendingPartyInvites={partyData?.invites.length ?? 0}
             />
           </Suspense>
         ) : (
@@ -229,6 +239,16 @@ function App() {
             }}
           />
         )}
+        {partyOpen && (
+          <PartyPanel
+            data={partyData}
+            userId={user.id}
+            onRefresh={refreshParty}
+            onClose={closeParty}
+          />
+        )
+
+        }
       </main>
     );
   }

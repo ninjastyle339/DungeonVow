@@ -11,6 +11,7 @@ import { pool } from "./db/pool.js";
 import { startWebTransportServer } from "./network/webtransport.js";
 import { Sfu } from "./voice/sfu.js";
 import { VoiceManager } from "./voice/voice-manager.js";
+import { partyRouter } from "./party/party-routes.js";
 const app = express();
 const sfu = new Sfu();
 await sfu.initialize();
@@ -26,7 +27,7 @@ app.use("/api", attachUser);
 app.use("/api/auth", authRouter);
 app.use("/api/play", playRouter);
 app.use("/api/friends", friendsRouter);
-
+app.use("/api/party", partyRouter);
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
@@ -91,15 +92,4 @@ async function shutdown(signal: string) {
 process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
-// const peerA = await voiceManager.joinRoom("lobby-1", "player1");
-// const peerB = await voiceManager.joinRoom("lobby-1", "player-b");
 
-// console.log("ROom count: ", voiceManager.getRoomCount());
-// console.log("Peer count: ", voiceManager.getRoom("lobby-1")?.getPeerCount());
-// const sendTransport = await peerA.createSendTransport();
-// const recvTransport = await peerB.createRecvTransport();
-// console.log("Send transport: ", sendTransport.id);
-// console.log("Receive transport: ", recvTransport.id);
-
-// voiceManager.leaveRoom("lobby-1", "player-a");
-// voiceManager.leaveRoom("lobby-1", "player-b");

@@ -45,10 +45,10 @@ export const env = {
   // deployment points these at the Let's Encrypt certificate.
   wt: {
     certPath:
-      process.env.WT_CERT_PATH ??
+      // process.env.WT_CERT_PATH ??
       fileURLToPath(new URL("../certs/cert.pem", import.meta.url)),
     keyPath:
-      process.env.WT_KEY_PATH ??
+      // process.env.WT_KEY_PATH ??
       fileURLToPath(new URL("../certs/key.pem", import.meta.url)),
   },
   // mediasoup voice: one UDP port, announced as the server's public IP.

@@ -56,103 +56,182 @@ export default function LobbyPicker({
       clearInterval(timer);
     };
   }, [onSignOut]);
+   
+return (
+  <div className="relative isolate h-full w-full overflow-y-auto bg-[#100b0b]">
 
-  return (
-    <div className="h-full w-full overflow-y-auto">
-      <div className="flex min-h-full items-center justify-center px-5 py-10">
-        <div className="view-fade w-full max-w-[420px] rounded-2xl border border-white/10 bg-[#0f151c]/85 p-7 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur-md sm:p-8">
-          <h1 className="text-center text-[26px] font-semibold tracking-tight text-white">
-            Choose a lobby
-          </h1>
-          <p className="mt-2 text-center text-sm text-slate-400">
-            Signed in as <span className="text-slate-200">{user.username}</span>
+    {/* Background artwork - same as AuthScreen */}
+    <div className="pointer-events-none fixed inset-0 z-0">
+      <img
+        src="/images/AuthScreen.png"
+        alt=""
+        className="ashen-background h-full w-full object-cover object-center"
+      />
+      <div className="absolute inset-0 bg-[#100b0b]/25" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#100b0b]/65 via-transparent to-[#100b0b]/20" />
+    </div>
+
+    {/* Main content */}
+    <div className="relative z-10 flex min-h-full items-center justify-center px-5 py-10">
+
+      {/* Main lobby panel */}
+      <div className="ashen-panel view-fade relative w-full max-w-[480px] p-6 sm:p-9">
+
+        {/* Decorative corners */}
+        <span className="ashen-corner ashen-corner-tl" />
+        <span className="ashen-corner ashen-corner-tr" />
+        <span className="ashen-corner ashen-corner-bl" />
+        <span className="ashen-corner ashen-corner-br" />
+
+        {/* Header */}
+        <div className="mb-7 text-center">
+          <p className="mb-2 font-pixel text-[9px] tracking-[0.2em] text-[#a9784c]">
+            THE FALLEN KINGDOM
           </p>
 
-          {notice && (
-            <p
-              role="status"
-              className="mt-5 rounded-lg border border-[#e9b866]/30 bg-[#e9b866]/10 px-3.5 py-3 text-sm text-[#f3dcae]"
-            >
-              {notice}
-            </p>
-          )}
+          <h1 className="ashen-title text-3xl sm:text-4xl">
+            CHOOSE A LOBBY
+          </h1>
 
-          {error && (
-            <p
-              role="alert"
-              className="mt-5 rounded-lg border border-red-400/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-200"
-            >
-              {error}
-            </p>
-          )}
+          <div className="mx-auto mt-4 flex max-w-[260px] items-center gap-3">
+            <span className="h-[2px] flex-1 bg-[#8e5935]" />
+            <span className="text-lg text-[#d9a15e]">✥</span>
+            <span className="h-[2px] flex-1 bg-[#8e5935]" />
+          </div>
 
-          <ul className="mx-auto mt-7 flex w-full max-w-[320px] flex-col gap-2.5">
+          <p className="mt-4 font-retro text-xl text-[#b99a7b]">
+            Signed in as{' '}
+            <span className="text-[#e8bd82]">{user.username}</span>
+          </p>
+        </div>
+
+        {/* Notice */}
+        {notice && (
+          <p
+            role="status"
+            className="mb-4 border border-[#a9784c]/50 bg-[#a9784c]/10 px-3 py-3 font-retro text-lg text-[#e8bd82]"
+          >
+            {notice}
+          </p>
+        )}
+
+        {/* Error */}
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 border border-red-800 bg-[#351411]/80 px-3 py-3 font-retro text-lg text-red-300"
+          >
+            {error}
+          </p>
+        )}
+
+        {/* Lobby list */}
+        <div className="mb-6">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="font-pixel text-[9px] text-[#b98a5c]">
+              AVAILABLE WORLDS
+            </span>
+
+            <span className="font-retro text-base text-[#907861]">
+              {lobbies === null
+                ? 'Searching...'
+                : `${lobbies.length} worlds found`}
+            </span>
+          </div>
+
+          <ul className="flex flex-col gap-3">
+
             {lobbies === null && !error && (
-              <li className="py-3 text-center text-sm text-slate-400">
-                Loading lobbies…
+              <li className="border border-[#75503a] bg-[#17100e]/80 px-4 py-6 text-center font-retro text-xl text-[#b99a7b]">
+                Searching for worlds...
               </li>
             )}
+
             {lobbies?.map((lobby) => (
               <li
                 key={lobby.id}
-                className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3"
+                className="ashen-lobby-row flex w-full items-center justify-between gap-4 px-4 py-3"
               >
-                <div>
-                  <p className="text-sm font-medium text-white">{lobby.name}</p>
-                  <p className="text-xs text-slate-400">
-                    {lobby.players} online
-                  </p>
+               <div className="min-w-0 flex-1">
+
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="h-2 w-2 bg-[#b98a5c]" />
+                    <p className="font-retro text-lg text-[#9b826b]">
+                      {lobby.players} online
+                    </p>
+                  </div>
                 </div>
+
                 <button
                   type="button"
                   onClick={() => onJoin(lobby)}
-                  className="rounded-lg bg-[#e9b866] px-4 py-2 text-sm font-semibold text-[#191207] transition hover:bg-[#f3c77e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffc574]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:translate-y-px"
+                  className="ashen-button shrink-0 px-4 py-2 text-xs tracking-wider flex-1"
                 >
-                  Join
+                  Enter
                 </button>
               </li>
             ))}
+
+            {lobbies?.length === 0 && !error && (
+              <li className="border border-[#75503a] bg-[#17100e]/80 px-4 py-6 text-center font-retro text-xl text-[#b99a7b]">
+                No worlds are available.
+              </li>
+            )}
           </ul>
-
-          <div className="mx-auto mt-7 flex w-full max-w-[320px] items-center justify-between border-t border-white/10 pt-5">
-            <button
-              type="button"
-              onClick={onOpenFriends}
-              aria-label={
-                pendingFriendRequests > 0
-                  ? `Friends, ${pendingFriendRequests} pending requests`
-                  : "Friends"
-              }
-              className="inline-flex items-center gap-1.5 rounded-md text-sm text-slate-300 transition hover:text-white focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none"
-            >
-              Friends
-              {pendingFriendRequests > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e9b866] px-1 text-[10px] leading-none font-bold text-[#191207]">
-                  {pendingFriendRequests > 9 ? "9+" : pendingFriendRequests}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => void onSignOut()}
-              disabled={signingOut}
-              className="rounded-md text-sm font-medium text-[#ffc574] transition hover:text-[#ffd899] focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none disabled:opacity-60"
-            >
-              {signingOut ? "Signing out…" : "Sign out"}
-            </button>
-          </div>
-
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              onClick={() => void onDeleteAccount()}
-              className="rounded-md text-xs text-red-300/70 transition hover:text-red-300 focus-visible:ring-2 focus-visible:ring-red-300/50 focus-visible:outline-none"
-            >
-              Delete account
-            </button>
-          </div>
         </div>
+
+        {/* Footer divider */}
+        <div className="mb-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-[#68452f]" />
+          <span className="text-[#b98a5c]">✥</span>
+          <span className="h-px flex-1 bg-[#68452f]" />
+        </div>
+
+        {/* Friends and sign out */}
+        <div className="flex items-center justify-between gap-3">
+
+          <button
+            type="button"
+            onClick={onOpenFriends}
+            aria-label={
+              pendingFriendRequests > 0
+                ? `Friends, ${pendingFriendRequests} pending requests`
+                : 'Friends'
+            }
+            className="flex items-center gap-2 border border-[#75503a] bg-[#211711] px-3 py-2 font-retro text-xl text-[#d6b28a] transition hover:border-[#d09a5b] hover:text-[#f0c28e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c18a52]"
+          >
+            Friends
+
+            {pendingFriendRequests > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center bg-[#b87935] px-1 font-pixel text-[9px] text-[#1b1009]">
+                {pendingFriendRequests > 9 ? '9+' : pendingFriendRequests}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            disabled={signingOut}
+            className="font-retro text-xl text-[#c99b6b] transition hover:text-[#f0c28e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c18a52] disabled:opacity-50"
+          >
+            {signingOut ? 'Signing out...' : 'Sign out'}
+          </button>
+        </div>
+
+        {/* Delete account */}
+        <div className="mt-5 text-center">
+          <button
+            type="button"
+            onClick={() => void onDeleteAccount()}
+            className="font-retro text-lg text-red-400/70 transition hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
+          >
+            Delete account
+          </button>
+        </div>
+
       </div>
     </div>
-  );
+  </div>
+);
 }

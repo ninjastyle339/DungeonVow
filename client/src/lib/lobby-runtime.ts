@@ -52,8 +52,8 @@ export async function loadLobby(
   scene: THREE.Scene,
   {
     baseURL = "/assets/",
-    renderFile = "ashen_vow.render.glb",
-    colliderFile = "ashen_vow.colliders.glb",
+    renderFile = "hearth_hall.glb",
+    colliderFile = "hearth_hall.colliders.glb",
     withColliders = true,
     onProgress,
   }: LoadLobbyOptions = {},
@@ -105,7 +105,8 @@ export async function loadLobby(
     if ((object as THREE.Mesh).isMesh) {
       const mesh = object as THREE.Mesh;
       runtimeMeshes.push(mesh);
-      mesh.castShadow = d.cast_shadow !== false;
+      // mesh.castShadow = d.cast_shadow !== false;
+      mesh.castShadow = false;
       mesh.receiveShadow = d.receive_shadow !== false;
       mesh.frustumCulled = true;
     }

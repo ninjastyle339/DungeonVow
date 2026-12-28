@@ -4,7 +4,7 @@ import type {
   VoiceRequest,
   IncomingVoiceMessage,
 } from "../audio/voice-protocol";
-import type { SpatialAudioState } from "../hooks/useAshenVowViewer";
+import type { SpatialAudioState } from "../game/types";
 
 type VoiceChatProps = {
   roomId: string;

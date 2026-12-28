@@ -25,8 +25,7 @@ export default function AuthField({
     <div>
       <label
         htmlFor={id}
-        className="mb-2 block text-[13px] font-medium tracking-wide text-slate-300"
-      >
+        className="mb-2 block font-retro text-lg tracking-wide text-[#c7a98a]"     >
         {label}
       </label>
       <div className="relative">
@@ -36,13 +35,13 @@ export default function AuthField({
           type={resolvedType}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`w-full rounded-lg border bg-white/[0.03] px-3.5 py-3 text-[15px] text-white outline-none transition placeholder:text-slate-500 disabled:opacity-60 ${
-            revealable ? "pr-11" : ""
-          } ${
-            error
-              ? "border-red-400/60 focus:border-red-400 focus:ring-2 focus:ring-red-400/20"
-              : "border-white/10 focus:border-[#ffc574]/70 focus:ring-2 focus:ring-[#ffc574]/20"
-          }`}
+          className={`ashen-input px-3.5 py-2.5 outline-none transition ${
+  revealable ? 'pr-11' : ''
+} ${
+  error
+    ? 'border-red-500'
+    : 'border-[#75503a]'
+}`}
         />
         {revealable && (
           <button
@@ -50,8 +49,7 @@ export default function AuthField({
             onClick={() => setRevealed((v) => !v)}
             aria-label={revealed ? "Hide password" : "Show password"}
             aria-pressed={revealed}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none"
-          >
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1.5 text-[#9e8973] transition hover:text-[#e5c59e] focus-visible:ring-2 focus-visible:ring-[#c18a52]/50 focus-visible:outline-none"          >
             {revealed ? (
               <svg
                 aria-hidden="true"

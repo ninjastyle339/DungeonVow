@@ -196,3 +196,36 @@ export async function removeFriend(id: string): Promise<void> {
     method: "DELETE",
   });
 }
+
+export interface PartyInfo {
+  id: string;
+  leaderId: string;
+  members: FriendUser[];
+}
+export interface PartyPayload {
+  party: PartyInfo | null;
+  invites: PartyInfo[];
+}
+export async function getParty(): Promise<PartyPayload> {
+  return request<PartyPayload>("/api/party");
+}
+
+export async function invitePlayer(username: string): Promise<void> {
+  await request("/api/party/invite", { method: "POST", body: { username } });
+}
+
+export async function acceptInvite(partyId: string): Promise<void> {
+  await request("/api/party/accept", { method: "POST", body: { partyId } });
+}
+
+export async function declineInvite(partyId: string): Promise<void> {
+  await request("/api/party/decline", { method: "POST", body: { partyId } });
+}
+
+export async function leaveParty(): Promise<void> {
+  await request("/api/party/leave", { method: "POST" });
+}
+
+export async function kickMember(userId: string): Promise<void> {
+  await request("/api/party/kick", { method: "POST", body: { userId } });
+}

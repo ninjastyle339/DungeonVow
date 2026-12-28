@@ -139,3 +139,11 @@ export function closeFriendStreams(): void {
     }
   }
 }
+/** Tells these users to refetch GET /api/party. */
+export function publishPartyChanged(userIds: Iterable<string>): void {
+  for (const userId of userIds) {
+    for (const stream of streamsByUser.get(userId) ?? []) {
+      write(stream, `event: party-changed\ndata: {}\n\n`);
+    }
+  }
+}

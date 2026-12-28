@@ -12,6 +12,8 @@ interface LobbyProps {
   lobbyName: string;
   onChangeLobby: () => void;
   onReplaced: () => void;
+  pendingPartyInvites: number;
+  onOpenParty: () => void;
 }
 
 export default function Lobby({
@@ -24,6 +26,8 @@ export default function Lobby({
   lobbyName,
   onChangeLobby,
   onReplaced,
+  pendingPartyInvites,
+  onOpenParty,
 }: LobbyProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -54,6 +58,25 @@ export default function Lobby({
 
       {/* Account chip */}
       <div className="absolute top-3 right-3 z-10 flex items-center gap-3 rounded-full border border-white/10 bg-black/45 px-3 py-1.5 backdrop-blur">
+        <button
+          type="button"
+          onClick={onOpenParty}
+          aria-label={
+            pendingPartyInvites > 0
+              ? `Party, ${pendingPartyInvites} pending invites`
+              : "Party"
+          }
+          className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-white/85 transition hover:text-white focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none"
+        >
+          Party
+          {pendingPartyInvites > 0 && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e9b866] px-1 text-[10px] leading-none font-bold text-[#191207]">
+              {pendingPartyInvites > 9 ? "9+" : pendingPartyInvites}
+            </span>
+          )}
+        </button>
+        <span className="h-4 w-px bg-white/10" aria-hidden="true" />
+        
         <button
           type="button"
           onClick={onOpenFriends}

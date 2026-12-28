@@ -183,8 +183,7 @@ export default function AuthForm({
       <button
         type="submit"
         disabled={submitting}
-        className="mt-2 w-full rounded-lg bg-[#e9b866] px-4 py-3 text-sm font-semibold text-[#191207] transition hover:bg-[#f3c77e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffc574]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-      >
+        className="ashen-button mt-3 px-4 py-3 text-sm tracking-widest active:translate-y-[2px] disabled:cursor-not-allowed disabled:opacity-50"      >
         {submitting
           ? isSignUp
             ? "Creating account…"
@@ -193,18 +192,20 @@ export default function AuthForm({
             ? "Create account"
             : "Sign in"}
       </button>
+      <p className="pt-4 text-center font-retro text-lg text-[#a9937d]">
+  {isSignUp
+    ? 'Already have an account? '
+    : "Don't have an account? "}
 
-      <p className="pt-1 text-center text-sm text-slate-400">
-        {isSignUp ? "Already have an account? " : "Don't have an account? "}
-        <button
-          type="button"
-          onClick={onSwitchMode}
-          disabled={submitting}
-          className="rounded font-medium text-[#ffc574] transition hover:text-[#ffd899] focus-visible:ring-2 focus-visible:ring-[#ffc574]/50 focus-visible:outline-none disabled:opacity-60"
-        >
-          {isSignUp ? "Sign in" : "Create one"}
-        </button>
-      </p>
+  <button
+    type="button"
+    onClick={onSwitchMode}
+    disabled={submitting}
+    className="font-semibold text-[#e0a45e] transition hover:text-[#ffd39a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c18a52]/50 disabled:opacity-60"
+  >
+    {isSignUp ? 'Sign in' : 'Create one'}
+  </button>
+</p>
     </form>
   );
 }

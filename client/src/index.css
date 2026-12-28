@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+
+
 /* Tailwind's preflight already resets margins, padding and box-sizing.
    A bare `* { margin: 0; padding: 0 }` here would be unlayered and would
    override every spacing utility, so keep only the app-shell sizing. */
@@ -10,6 +12,7 @@ body,
   height: 100%;
   overflow: hidden;
 }
+
 html {
   color-scheme: dark;
 }
@@ -19,6 +22,7 @@ html {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -33,4 +37,186 @@ html {
   .view-fade {
     animation: none;
   }
+}
+
+/*this is for sign in/ signup */
+/* Typography */
+.font-retro {
+  font-family: 'VT323', monospace;
+}
+
+.font-pixel {
+  font-family: 'Press Start 2P', monospace;
+}
+
+/* Background */
+.ashen-background {
+  image-rendering: pixelated;
+}
+
+/* Main authentication panel */
+.ashen-panel {
+  background: rgba(19, 13, 12, 0.94);
+  border: 3px solid #8e5935;
+  box-shadow:
+    inset 0 0 0 2px #2b1c16,
+    inset 0 0 0 4px #a66b3c,
+    0 12px 50px rgba(0, 0, 0, 0.8);
+}
+
+/* Decorative pixel corners */
+.ashen-corner {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  background: #d09a5b;
+  z-index: 2;
+}
+
+.ashen-corner-tl {
+  top: -3px;
+  left: -3px;
+}
+
+.ashen-corner-tr {
+  top: -3px;
+  right: -3px;
+}
+
+.ashen-corner-bl {
+  bottom: -3px;
+  left: -3px;
+}
+
+.ashen-corner-br {
+  bottom: -3px;
+  right: -3px;
+}
+
+/* Game title */
+.ashen-title {
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  color: #e8bd82;
+  text-shadow:
+    2px 2px #4a2819,
+    0 0 12px rgba(196, 126, 63, 0.2);
+  letter-spacing: 0.12em;
+}
+
+/* Sign in / signup tabs */
+.ashen-tab {
+  position: relative;
+  padding: 12px 4px;
+  color: #8e7969;
+  font-family: 'VT323', monospace;
+  font-size: 21px;
+  transition: color 150ms ease;
+}
+
+.ashen-tab:hover {
+  color: #e0bd91;
+}
+
+.ashen-tab-active {
+  color: #f0c28e;
+}
+
+.ashen-tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 8%;
+  width: 84%;
+  height: 3px;
+  background: #d49a58;
+  box-shadow: 0 0 8px rgba(212, 154, 88, 0.3);
+}
+
+/* Input fields */
+.ashen-input {
+  width: 100%;
+  background: #17100e;
+  border: 2px solid #75503a;
+  box-shadow: inset 0 0 0 2px #281b16;
+  border-radius: 0;
+  color: #e9d3b5;
+  font-family: 'VT323', monospace;
+  font-size: 21px;
+  transition: border-color 150ms ease;
+}
+
+.ashen-input::placeholder {
+  color: #857465;
+}
+
+.ashen-input:focus {
+  outline: none;
+  border-color: #d49a58;
+  box-shadow:
+    inset 0 0 0 2px #392419,
+    0 0 8px rgba(212, 154, 88, 0.25);
+}
+
+/* Submit button */
+.ashen-button {
+  width: 100%;
+  background: linear-gradient(180deg, #a96e3e, #754426);
+  border: 3px solid #d09a5b;
+  box-shadow:
+    inset 0 0 0 2px #89532f,
+    0 4px 0 #291710;
+  border-radius: 0;
+  color: #f4d8aa;
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  transition: filter 150ms ease;
+}
+
+.ashen-button:hover {
+  filter: brightness(1.2);
+}
+
+.ashen-button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px #89532f;
+}
+
+.ashen-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Google button wrapper */
+.ashen-google {
+  width: 100%;
+}
+
+/*sign up sign in css ends here */
+
+/*Lobby picker ui */
+
+/* Individual lobby selection */
+.ashen-lobby-row {
+  background: rgba(23, 16, 14, 0.88);
+  border: 2px solid #75503a;
+  box-shadow:
+    inset 0 0 0 2px #281b16;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease;
+}
+
+.ashen-lobby-row:hover {
+  border-color: #bd8957;
+  background: rgba(43, 28, 20, 0.95);
+}
+
+/* Lobby selection button */
+.ashen-lobby-row .ashen-button {
+  min-width: 82px;
+}
+
+.ashen-lobby-row .ashen-button:hover {
+  filter: brightness(1.2);
 }

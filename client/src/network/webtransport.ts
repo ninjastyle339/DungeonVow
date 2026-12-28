@@ -6,7 +6,7 @@ const WEBTRANSPORT_URL = import.meta.env.DEV
 
 
 const CERT_HASH = import.meta.env.DEV
-  ? "87:3B:F1:DB:55:8B:96:A0:43:C5:09:AF:9A:66:46:D4:32:8A:FE:DB:4D:E4:39:8C:86:45:85:D9:AF:D9:B2:5A"
+  ? "6E:E6:15:B3:A2:5E:22:B6:C1:1A:68:EF:71:8B:E7:AF:B4:0B:EB:5A:60:BC:8B:E6:03:31:A3:DE:C7:3B:01:22"
   : "";
 
 function transportOptions(): WebTransportOptions {
@@ -21,7 +21,7 @@ export async function connectWebTransport(
     throw new Error("WebTransport is not supported by this browser");
   }
   console.log("Connecting to WebTransport server...");
-  
+
   const url = `${WEBTRANSPORT_URL}?ticket=${encodeURIComponent(ticket)}`;
   const transport = new WebTransport(url, transportOptions());
   try {
