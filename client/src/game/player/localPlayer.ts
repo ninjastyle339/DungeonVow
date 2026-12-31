@@ -3,6 +3,7 @@ import { Capsule } from "three/addons/math/Capsule.js";
 import type { Octree } from "three/addons/math/Octree.js";
 import type { LobbyRuntime } from "../../lib/lobby-runtime";
 import { GLTFLoader } from "three/examples/jsm/Addons.js";
+import { createGait } from "./gait";
 
 const PLAYER_SCALE = 1;
 const WALK_SPEED = 7;
@@ -11,9 +12,16 @@ const TURN_RATE = 12;
 const DODGE_DURATION = 0.35;
 const DODGE_COOLDOWN = 0.15;
 const DODGE_TURN_RATE = 25;
-// Speed eases from `from` to `to`. Lean is in radians, positive is forward.
-const DODGE_STEP = { from: 19, to: 7, lean: 0.45 };
-const DODGE_BACK_HOP = { from: 14, to: 4, lean: -0.25 };
+// With Shift still held, the sprint pose starts coming in this far through a
+// step (0 to 1). Animation only: the step stays committed to the end.
+const DODGE_SPRINT_BLEND_AT = 0.65;
+const DODGE_LEAN_RATE = 20;
+// Speed eases from `from` to `to`, dropping sooner with a higher `falloff`.
+// Lean is in radians, positive is forward. The step must not average more than
+// SPRINT_SPEED, or chaining dodges would beat sprinting. It averages
+// to + (from - to) / (falloff + 1), which is exactly 13.
+const DODGE_STEP = { from: 19, to: 11, falloff: 3, lean: 0.45 };
+const DODGE_BACK_HOP = { from: 14, to: 4, falloff: 1, lean: -0.25 };
 const CAMERA_DISTANCE = 6;
 const CAMERA_PIVOT_HEIGHT = 1.15 * PLAYER_SCALE; // above capsule.start, so ~1.5 above the feet
 const CAMERA_START_PITCH = -0.2;
@@ -85,9 +93,7 @@ export function createLocalPlayer({
   avatar.rotation.order = "YXZ"; // lean along the facing direction
   scene.add(avatar);
 
-  let mixer: THREE.AnimationMixer | null = null;
-  let walk: THREE.AnimationAction | null = null;
-  let walkWeight = 0;
+  let gait: ReturnType<typeof createGait> | null = null;
 
   new GLTFLoader().load("/SkeletonLowAni.glb", (gltf) => {
     const model = gltf.scene;
@@ -100,11 +106,7 @@ export function createLocalPlayer({
       }
     });
     avatar.add(model);
-
-    mixer = new THREE.AnimationMixer(model);
-    const clip = THREE.AnimationClip.findByName(gltf.animations, "Happy") ?? gltf.animations[0];
-    walk = mixer.clipAction(clip);
-    walk.setEffectiveWeight(0).play();
+    gait = createGait(model, gltf.animations);
   });
 
 
@@ -172,7 +174,8 @@ export function createLocalPlayer({
       const h = dt / 5;
       readMove(paused);
       if (dodgeLeft > 0) {
-        const speed = THREE.MathUtils.lerp(dodge.to, dodge.from, dodgeLeft / DODGE_DURATION);
+        const burst = (dodgeLeft / DODGE_DURATION) ** dodge.falloff;
+        const speed = THREE.MathUtils.lerp(dodge.to, dodge.from, burst);
         velocity.x = dodgeDirection.x * speed;
         velocity.z = dodgeDirection.z * speed;
       } else {
@@ -298,14 +301,22 @@ export function createLocalPlayer({
       avatar.position.copy(capsule.start);
       avatar.position.y -= capsule.radius; // model origin is at its feet
       avatar.rotation.y = facing;
-      const dodgeProgress = Math.max(dodgeLeft, 0) / DODGE_DURATION;
-      avatar.rotation.x = -dodge.lean * Math.sin(Math.PI * dodgeProgress);
+      const dodging = dodgeLeft > 0;
+      const intoSprint =
+        dodging &&
+        dodge === DODGE_STEP &&
+        dodgeLeft <= DODGE_DURATION * (1 - DODGE_SPRINT_BLEND_AT) &&
+        keys.has("ShiftLeft") &&
+        move.lengthSq() > 0;
+      avatar.rotation.x = THREE.MathUtils.damp(
+        avatar.rotation.x,
+        dodging && !intoSprint ? -dodge.lean : 0, // the sprint pose has its own lean
+        DODGE_LEAN_RATE,
+        dt,
+      );
 
       const speed = Math.hypot(velocity.x, velocity.z);
-      const target = speed > 0.5 && onFloor && dodgeLeft <= 0 ? 1 : 0;
-      walkWeight = THREE.MathUtils.damp(walkWeight, target, 10, dt);
-      walk?.setEffectiveWeight(walkWeight).setEffectiveTimeScale(speed * 0.07);
-      mixer?.update(dt);
+      gait?.update(dt, speed, onFloor, intoSprint ? "into-sprint" : dodging ? "dodge" : null);
       followCamera(dt, world.octree);
       feet.copy(capsule.start);
       feet.y -= capsule.radius;
@@ -321,7 +332,7 @@ export function createLocalPlayer({
     /** What gets sent to the server. */
     getInput() {
       const { x, y, z } = capsule.start;
-      return { x, y, z, ry: facing };
+      return { x, y: y - capsule.radius, z, ry: facing }; // feet
     },
     getListener() {
       return {

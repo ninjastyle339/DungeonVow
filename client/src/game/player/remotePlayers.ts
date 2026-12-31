@@ -1,15 +1,18 @@
 import * as THREE from "three";
 import type { PlayerState } from "../types";
 import { createSkin } from "./skins";
+import { createGait } from "./gait";
 import { DEFAULT_SKIN_URL } from "../config/characters";
+
+/** Evens out the 20 Hz position updates when estimating speed. */
+const SPEED_SMOOTHING = 10;
 
 interface RemotePlayer {
   model: THREE.Object3D;
   target: THREE.Vector3;
   targetYaw: number;
-  mixer?: THREE.AnimationMixer;
-  walk?: THREE.AnimationAction[];
-  moving?: boolean;
+  speed: number;
+  gait?: ReturnType<typeof createGait>;
 }
 
 export function createRemotePlayers(scene: THREE.Scene) {
@@ -23,15 +26,12 @@ export function createRemotePlayers(scene: THREE.Scene) {
         model.position.set(state.x, state.y, state.z); // feet, so no +0.9
         model.rotation.y = state.ry;
         scene.add(model);
-        player = { model, target: new THREE.Vector3(), targetYaw: state.ry };
+        player = { model, target: new THREE.Vector3(), targetYaw: state.ry, speed: 0 };
         const created = player;
         createSkin(DEFAULT_SKIN_URL).then(({ model: skin, clips }) => {
           created.model.add(skin);
-          console.log(clips.map(c => c.name));
-          created.mixer = new THREE.AnimationMixer(skin);
-          const WALK = "Happy";
-          created.walk = clips.filter((c) => c.name.split(".")[0] === WALK).map((c) => created.mixer!.clipAction(c));
-          created.moving = false;
+          // The fallback skin has no clips.
+          if (clips.length) created.gait = createGait(skin, clips);
         });
         players.set(state.id, player);
       }
@@ -48,17 +48,14 @@ export function createRemotePlayers(scene: THREE.Scene) {
     update(alpha: number, dt: number) {
       for (const player of players.values()) {
         const { model, target, targetYaw } = player;
-        const moving = Math.hypot(target.x - model.position.x, target.z - model.position.z) > 0.05;
-        if (player.walk && moving !== player.moving) {
-          for (const action of player.walk) {
-            if (moving) action.reset().fadeIn(0.2).play();
-            else action.fadeOut(0.2);
-          }
-          player.moving = moving;
-        }
-        player.mixer?.update(dt);
-
+        const { x, z } = model.position;
         model.position.lerp(target, alpha);
+        if (dt > 0) {
+          const speed = Math.hypot(model.position.x - x, model.position.z - z) / dt;
+          player.speed = THREE.MathUtils.damp(player.speed, speed, SPEED_SMOOTHING, dt);
+        }
+        player.gait?.update(dt, player.speed, true);
+
         const diff = targetYaw - model.rotation.y;
         model.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * alpha;
       }
