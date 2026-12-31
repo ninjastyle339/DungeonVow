@@ -19,11 +19,6 @@ export default function AuthScreen({
   const [mode, setMode] = useState<AuthMode>('signin');
   const [banner, setBanner] = useState<string | null>(initialError);
 
-  function switchMode(nextMode: AuthMode) {
-    setBanner(null);
-    setMode(nextMode);
-  }
-
   return (
     <div className="relative isolate h-full w-full overflow-y-auto bg-[#100b0b]">
 

@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { PlayerState } from "../types";
 import { createSkin } from "./skins";
 import { DEFAULT_SKIN_URL } from "../config/characters";

@@ -1,6 +1,4 @@
 import type { RefObject } from "react";
-import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/Addons.js";
 import { Octree } from "three/addons/math/Octree.js";
 import {
   loadLobby,
@@ -66,7 +64,6 @@ export function createViewer(options: Options) {
   const setStatus = textWriter(options.statusRef);
 
   const geometry = createCharacterGeometry();
-  const template = new THREE.Group();
   const remotes = createRemotePlayers(
     scene,
   );
